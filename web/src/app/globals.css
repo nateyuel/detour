@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * Black, white and high-visibility yellow. Yellow means "changed by a repair" and
+ * red means late, off the road or impossible. Neither is used as decoration.
+ */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #141614);
+  --panel: light-dark(#eef0eb, #1d201d);
+  --ink: light-dark(#121412, #f2f4ee);
+  --muted: light-dark(#5b6059, #a4aaa0);
+  --rule: light-dark(#cfd3cb, #383d37);
+  --changed: #dcff3f;
+  --problem: light-dark(#d92c14, #ff6247);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-changed: var(--changed);
+  --color-problem: var(--problem);
+  --font-sans: var(--font-archivo);
+}
