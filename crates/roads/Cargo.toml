@@ -7,3 +7,10 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+anyhow.workspace = true
+fast_paths = "1"
+flate2 = "1"
+serde.workspace = true
+serde_json.workspace = true
