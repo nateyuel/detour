@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the project skeleton, CI and the road network. The repair engine and the dispatch desk are not built yet.
+> Work in progress. So far: the road network and the repair engine. The server does not use them yet, and the dispatch desk is not built.
 
 ## Roads
 
@@ -24,6 +24,40 @@ streets are not in the extract yet.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
 ODbL.
+
+## Repairs
+
+The engine takes a day, hears what happened (a van off the road, an engineer
+running late, an urgent call, a promise to keep) and proposes up to five repairs.
+Each one trades customers to call against extra driving, and every moved visit
+comes with a reason worked out from the plan. Nothing changes until one is
+applied.
+
+It places waiting jobs where they hurt least, improves the result by moving and
+swapping jobs, then repeatedly takes out a few neighbouring ones and places them
+again.
+
+Six rules hold on 10,000 random disruptions, checked by code that shares nothing
+with the engine: no job is lost or done twice, work under way never changes, only
+trained engineers get heat pump jobs, nothing starts in the past or before its
+window, a van that is off gets no new work, and a job nobody can do is reported.
+The same run checks that no reason blames a breakdown or delay that did not
+happen, and that visits planned while a van was off are never counted as done,
+even if the repair was ignored.
+
+```bash
+cargo run --release -p detour-engine --example measure
+```
+
+| After a van breaks down | Time for all repairs, four-core laptop |
+|---|---|
+| 46 jobs, 8 engineers | 0.06 s |
+| 200 jobs, 32 engineers | 0.8 s |
+| 500 jobs, 80 engineers | 4 s |
+
+Over 40 sample breakdowns, the rebuilding rounds saved 6% of extra driving and 3
+of 175 customer calls compared with moving and swapping alone. Quality against
+published benchmarks has not been measured yet.
 
 ## Run
 

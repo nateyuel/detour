@@ -25,6 +25,10 @@ tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# The repair search is far too slow to test unoptimised.
+[profile.dev.package.detour-engine]
+opt-level = 2
+
 # Keeps build folders small without losing file and line numbers in backtraces.
 [profile.dev]
 debug = "line-tables-only"

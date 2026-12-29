@@ -7,3 +7,7 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+detour-roads = { path = "../roads" }
+anyhow.workspace = true
