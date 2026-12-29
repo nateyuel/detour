@@ -34,8 +34,9 @@ comes with a reason worked out from the plan. Nothing changes until one is
 applied.
 
 It places waiting jobs where they hurt least, improves the result by moving and
-swapping jobs, then repeatedly takes out a few neighbouring ones and places them
-again.
+swapping jobs, then repeatedly takes some out and places them again: a
+neighbourhood, a run of visits from nearby rounds, or a whole round. A worse
+answer is sometimes kept for a while so that a better one can be reached.
 
 Six rules hold on 10,000 random disruptions, checked by code that shares nothing
 with the engine: no job is lost or done twice, work under way never changes, only
@@ -51,13 +52,54 @@ cargo run --release -p detour-engine --example measure
 
 | After a van breaks down | Time for all repairs, four-core laptop |
 |---|---|
-| 46 jobs, 8 engineers | 0.06 s |
-| 200 jobs, 32 engineers | 0.8 s |
-| 500 jobs, 80 engineers | 4 s |
+| 46 jobs, 8 engineers | 0.02 s |
+| 200 jobs, 32 engineers | 0.2 s |
+| 500 jobs, 80 engineers | 0.8 s |
 
-Over 40 sample breakdowns, the rebuilding rounds saved 6% of extra driving and 3
-of 175 customer calls compared with moving and swapping alone. Quality against
-published benchmarks has not been measured yet.
+The target was under 1 s at 200 jobs. Over 40 sample breakdowns, the rebuilding
+rounds saved 9% of extra driving compared with moving and swapping alone, for 163
+customer calls instead of 162.
+
+## Benchmarks
+
+The same search, given the rules of two published sets of routing problems with
+time windows and vehicle capacity, next to
+[`vrp-core`](https://github.com/reinterpretcat/vrp) 1.25. Each solver had the
+same time limit on the same laptop, and one thread unless the table says
+otherwise. Every answer was checked by separate code. Fewer vehicles ranks first,
+then less distance.
+
+| Solomon, 56 instances of 100 customers, 10 s | Detour | `vrp-core` | `vrp-core`, all 4 cores |
+|---|---|---|---|
+| Vehicles used (best known: 405) | 429 | 436 | 435 |
+| Instances with the best known vehicle count | 33 | 31 | 32 |
+| Distance above best known, on those instances | 1.9% | 6.4% | 3.7% |
+
+| Homberger, 60 instances of 200 customers, 30 s | Detour | `vrp-core` |
+|---|---|---|
+| Vehicles used (best known: 694) | 713 | 719 |
+| Instances with the best known vehicle count | 42 | 35 |
+| Distance above best known, on those instances | 3.2% | 12.6% |
+
+What this does not show: that Detour's search is the better solver. `vrp-core`
+handles many more kinds of problem and is built for longer runs than these, and
+it gains a lot from using every core. That was only measured on the first set.
+Detour still needs more vehicles than the best known results, mostly on
+instances with random or mixed locations. One run per instance, so small
+differences are noise.
+
+The distance columns average over different instances for each solver. Where both
+used the same number of vehicles on one thread, Detour's routes were shorter on 79
+instances and longer on 4. Full results are in [`crates/bench/results`](crates/bench/results).
+
+```bash
+crates/bench/data/fetch.sh
+cargo run --release -p detour-bench -- crates/bench/data/solomon 10 3 report.tsv
+python3 crates/bench/summary.py report.tsv
+```
+
+Best known results are from [SINTEF](https://www.sintef.no/projectweb/top/vrptw/),
+read on 29 December 2026.
 
 ## Run
 
@@ -94,4 +136,5 @@ npm test
 | `crates/engine` | The repair search. No input or output |
 | `crates/roads` | Travel times and route shapes |
 | `crates/server` | The API |
+| `crates/bench` | The search on published benchmarks |
 | `web` | The web app |

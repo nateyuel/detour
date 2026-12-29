@@ -1,6 +1,6 @@
 //! What a route means in time, and what it costs.
 
-use crate::day::{Day, JobId, SHIFT_END, SHIFT_START, Stop, Time};
+use crate::day::{Day, Job, JobId, SHIFT_END, SHIFT_START, Stop, Time};
 
 /// A customer is told when their start moves by more than this.
 pub(crate) const TOLD_AFTER: Time = 15 * 60;
@@ -48,15 +48,14 @@ impl Day {
         &self,
         engineer: usize,
         start: &Start,
-        tail: impl Iterator<Item = JobId>,
+        tail: impl Iterator<Item = (JobId, Job)>,
         mut visit: impl FnMut(JobId, Stop),
     ) -> (Time, Time) {
         let mut time = start.time.unwrap_or(SHIFT_END);
         let mut site = start.site;
         let mut driving = 0;
         let mut any = !start.fixed.is_empty();
-        for id in tail {
-            let job = self.jobs[&id];
+        for (id, job) in tail {
             let drive = self.travel.drive(site, job.site);
             // Leave late rather than wait outside before the window opens.
             let depart = time.max(job.from.saturating_sub(drive));
@@ -85,10 +84,16 @@ impl Day {
         (driving + home, time + home)
     }
 
-    /// Whether the customer of `id` would have to hear about `stop`.
-    pub(crate) fn changed(&self, id: JobId, stop: Stop) -> bool {
-        self.stops.get(&id).is_some_and(|old| {
-            old.engineer != stop.engineer || old.start.abs_diff(stop.start) > TOLD_AFTER
-        })
+    /// Each of `ids` with its job, for [`Day::run`].
+    pub(crate) fn with_jobs(
+        &self,
+        ids: impl IntoIterator<Item = JobId>,
+    ) -> impl Iterator<Item = (JobId, Job)> {
+        ids.into_iter().map(|id| (id, self.jobs[&id]))
     }
+}
+
+/// Whether a customer who was promised `old` would have to hear about `new`.
+pub(crate) fn changed(old: Stop, new: Stop) -> bool {
+    old.engineer != new.engineer || old.start.abs_diff(new.start) > TOLD_AFTER
 }

@@ -1,0 +1,15 @@
+[package]
+name = "detour-bench"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+detour-engine = { path = "../engine" }
+vrp-core = "1.25"
+vrp-scientific = "1.25"
+
+[lints]
+workspace = true

@@ -2,3 +2,4 @@ target
 web
 .git
 .env*
+crates/bench/data

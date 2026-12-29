@@ -1,70 +1,33 @@
-//! Finding repairs: put waiting jobs where they hurt least, then improve by moving,
+//! The search: put waiting jobs where they hurt least, then improve by moving,
 //! swapping, and tearing out small groups to place them again.
+//!
+//! It knows nothing about vans or customers. A [`Problem`] says what a route costs,
+//! so the same search is measured on published benchmarks.
 
-use std::collections::BTreeMap;
+/// The most jobs torn out in one round.
+const MOST_TORN_OUT: usize = 14;
+/// How many rounds back a draft is compared with.
+const MEMORY: usize = 200;
 
-use crate::{
-    day::{Day, JobId, SHIFT_END, Stop, Time},
-    schedule::{Start, TOLD_AFTER},
-};
-
-// Costs are in seconds of driving: what each thing is worth in time behind a wheel.
-const LATE_SECOND: i64 = 5;
-const LATE_VISIT: i64 = 40 * 60;
-const PIN_BROKEN: i64 = 900 * 60;
-/// Leaving a job for another day. A placement dearer than this is not worth it.
-const MISSED: i64 = 600 * 60;
-/// Spreads the morning's work across the team.
-const BALANCE: i64 = 132;
-/// How much each call to a customer is worth, for each of the repairs tried.
-const CALL_WEIGHTS: [i64; 5] = [0, 5 * 60, 12 * 60, 30 * 60, 90 * 60];
-
-/// How hard to look. The same settings always give the same answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Search {
-    /// Rounds of tearing out a few jobs and placing them again.
-    pub rounds: u32,
-    pub seed: u64,
+/// What the search needs to know. Vehicles and jobs are plain numbers.
+pub trait Problem {
+    /// The cost of one vehicle visiting `route` in order. Lower is better.
+    fn cost(&self, vehicle: usize, route: impl Iterator<Item = u32>) -> i64;
+    /// Whether the vehicle may ever take the job.
+    fn serves(&self, vehicle: usize, job: u32) -> bool;
+    /// The cost of leaving the job undone. A dearer placement is not worth it.
+    fn unplaced(&self, job: u32) -> i64;
+    /// Of two equally urgent jobs, the one with the earlier deadline goes first.
+    fn deadline(&self, job: u32) -> u32;
+    /// How unalike two jobs are. Alike ones are torn out together.
+    fn apart(&self, a: u32, b: u32) -> u64;
 }
 
-impl Default for Search {
-    fn default() -> Self {
-        Self {
-            rounds: 300,
-            seed: 1,
-        }
-    }
-}
-
-/// A proposed schedule and what it would mean.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Plan {
-    pub routes: Vec<Vec<JobId>>,
-    pub stops: BTreeMap<JobId, Stop>,
-    /// Jobs nobody can do today.
-    pub missed: Vec<JobId>,
-    /// Customers whose visit moves, by the new start time.
-    pub told: Vec<JobId>,
-    /// Driving left in the day, in seconds.
-    pub driving: Time,
-    /// Driving this adds over the day as it was, in seconds.
-    pub extra_driving: i64,
-    /// Visits that start after their promised window.
-    pub late: usize,
-}
-
-impl Plan {
-    /// Lower is better on every count.
-    #[must_use]
-    pub fn score(&self) -> [i64; 4] {
-        let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
-        [
-            count(self.missed.len()),
-            count(self.late),
-            count(self.told.len()),
-            self.extra_driving,
-        ]
-    }
+/// Each vehicle's jobs in order, and the jobs nobody has.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Draft {
+    pub tails: Vec<Vec<u32>>,
+    pub missed: Vec<u32>,
 }
 
 /// Small, fast and repeatable. Quality of randomness hardly matters here.
@@ -79,20 +42,10 @@ impl Random {
     }
 }
 
-/// The part of each route that can still change, and the jobs left over.
-#[derive(Clone)]
-struct Draft {
-    tails: Vec<Vec<JobId>>,
-    missed: Vec<JobId>,
-}
-
-struct Solver<'a> {
-    day: &'a Day,
-    starts: Vec<Start>,
-    /// Engineers who can still take work.
-    can: Vec<usize>,
-    call_weight: i64,
-    balance: i64,
+struct Solver<'a, P> {
+    problem: &'a P,
+    /// Vehicles that can take work.
+    can: &'a [usize],
 }
 
 /// Where a job would go, and what that adds to the cost.
@@ -103,37 +56,9 @@ struct Spot {
     at: usize,
 }
 
-impl Solver<'_> {
-    /// What one engineer's remaining visits cost.
-    fn cost(&self, engineer: usize, tail: impl Iterator<Item = JobId>) -> i64 {
-        let day = self.day;
-        let mut cost = 0;
-        let mut visits = 0;
-        let (driving, home) = day.run(engineer, &self.starts[engineer], tail, |id, stop| {
-            visits += 1;
-            let job = day.jobs[&id];
-            if job.heat_pump && !day.team[engineer].heat_pumps {
-                cost += 100 * MISSED;
-            }
-            let late = stop.start.saturating_sub(job.to);
-            if late > 0 {
-                cost += i64::from(late) * LATE_SECOND + LATE_VISIT;
-            }
-            if day.changed(id, stop) {
-                cost += self.call_weight;
-            }
-            if let Some(&pinned) = day.pins.get(&id)
-                && pinned.abs_diff(stop.start) > TOLD_AFTER
-            {
-                cost += PIN_BROKEN;
-            }
-        });
-        let overtime = i64::from(home.saturating_sub(SHIFT_END));
-        cost + i64::from(driving) + overtime * 3 / 2 + self.balance * visits * visits
-    }
-
-    fn route_cost(&self, engineer: usize, tail: &[JobId]) -> i64 {
-        self.cost(engineer, tail.iter().copied())
+impl<P: Problem> Solver<'_, P> {
+    fn route_cost(&self, vehicle: usize, tail: &[u32]) -> i64 {
+        self.problem.cost(vehicle, tail.iter().copied())
     }
 
     fn total(&self, draft: &Draft) -> i64 {
@@ -142,21 +67,17 @@ impl Solver<'_> {
             .iter()
             .map(|&e| self.route_cost(e, &draft.tails[e]))
             .sum();
-        routes + draft.missed.iter().map(|&id| self.leaving(id)).sum::<i64>()
-    }
-
-    /// Dropping a pinned job breaks the promise as well.
-    fn leaving(&self, id: JobId) -> i64 {
-        if self.day.pins.contains_key(&id) {
-            MISSED + PIN_BROKEN
-        } else {
-            MISSED
-        }
+        routes
+            + draft
+                .missed
+                .iter()
+                .map(|&id| self.problem.unplaced(id))
+                .sum::<i64>()
     }
 
     /// The best place for `id` in one route.
-    fn best_in(&self, engineer: usize, tail: &[JobId], id: JobId) -> Option<Spot> {
-        if self.day.jobs[&id].heat_pump && !self.day.team[engineer].heat_pumps {
+    fn best_in(&self, engineer: usize, tail: &[u32], id: u32) -> Option<Spot> {
+        if !self.problem.serves(engineer, id) {
             return None;
         }
         let base = self.route_cost(engineer, tail);
@@ -168,7 +89,7 @@ impl Solver<'_> {
                     .chain([id])
                     .chain(tail[at..].iter().copied());
                 Spot {
-                    added: self.cost(engineer, with) - base,
+                    added: self.problem.cost(engineer, with) - base,
                     engineer,
                     at,
                 }
@@ -177,7 +98,7 @@ impl Solver<'_> {
     }
 
     /// Place the waiting jobs, always the one that would lose most by waiting.
-    fn insert(&self, draft: &mut Draft, mut waiting: Vec<JobId>) {
+    fn insert(&self, draft: &mut Draft, mut waiting: Vec<u32>) {
         // For each waiting job, its best place with each engineer.
         let mut spots: Vec<Vec<Option<Spot>>> = waiting
             .iter()
@@ -189,10 +110,10 @@ impl Solver<'_> {
             })
             .collect();
         while !waiting.is_empty() {
-            let mut choice: Option<(i64, Time, usize, Option<Spot>)> = None;
+            let mut choice: Option<(i64, u32, usize, Option<Spot>)> = None;
             for (index, &id) in waiting.iter().enumerate() {
                 let mut best: Option<Spot> = None;
-                let mut next = self.leaving(id);
+                let mut next = self.problem.unplaced(id);
                 for &spot in spots[index].iter().flatten() {
                     if best.is_none_or(|b| spot.added < b.added) {
                         next = next.min(best.map_or(next, |b| b.added));
@@ -201,9 +122,9 @@ impl Solver<'_> {
                         next = next.min(spot.added);
                     }
                 }
-                let best = best.filter(|b| b.added < self.leaving(id));
+                let best = best.filter(|b| b.added < self.problem.unplaced(id));
                 let regret = best.map_or(0, |b| next - b.added);
-                let to = self.day.jobs[&id].to;
+                let to = self.problem.deadline(id);
                 if choice.is_none_or(|(r, t, ..)| {
                     (regret, std::cmp::Reverse(to)) > (r, std::cmp::Reverse(t))
                 }) {
@@ -237,8 +158,8 @@ impl Solver<'_> {
         let mut improved = true;
         while improved {
             improved = false;
-            for &a in &self.can {
-                for &b in &self.can {
+            for &a in self.can {
+                for &b in self.can {
                     improved |= self.move_one(draft, &mut costs, a, b);
                     if a < b {
                         improved |= self.swap_one(draft, &mut costs, a, b);
@@ -301,184 +222,153 @@ impl Solver<'_> {
         false
     }
 
-    /// Take out a handful of jobs that are near each other in place and time.
-    fn ruin(&self, draft: &mut Draft, random: &mut Random) -> Vec<JobId> {
-        let mut placed: Vec<JobId> = draft.tails.iter().flatten().copied().collect();
+    /// Take some jobs out, to be placed again. Different shapes of hole let the
+    /// search reach different answers.
+    fn ruin(&self, draft: &mut Draft, random: &mut Random) -> Vec<u32> {
         let mut waiting = std::mem::take(&mut draft.missed);
+        let placed: Vec<u32> = draft.tails.iter().flatten().copied().collect();
         if placed.is_empty() {
             return waiting;
         }
-        let seed = self.day.jobs[&placed[random.below(placed.len())]];
-        placed.sort_by_cached_key(|id| {
-            let job = self.day.jobs[id];
-            u64::from(self.day.travel.drive(seed.site, job.site))
-                + u64::from(seed.from.abs_diff(job.from)) / 10
-        });
-        let most = placed.len().min(3 + placed.len() / 8).min(12);
+        let most = placed.len().min(3 + placed.len() / 8).min(MOST_TORN_OUT);
         let take = 2 + random.below(most.saturating_sub(1).max(1));
-        placed.truncate(take);
+        let torn = match random.below(10) {
+            // One whole round, which is how a vehicle is saved.
+            0 => Self::one_round(draft, random),
+            1 => (0..take)
+                .map(|_| placed[random.below(placed.len())])
+                .collect(),
+            2..=4 => {
+                let mut near = self.near(&placed, random);
+                near.truncate(take);
+                near
+            }
+            _ => self.strings(draft, &placed, take, random),
+        };
         for tail in &mut draft.tails {
-            tail.retain(|id| !placed.contains(id));
+            tail.retain(|id| !torn.contains(id));
         }
-        waiting.extend(placed);
+        waiting.extend(torn.into_iter().filter(|id| placed.contains(id)));
+        waiting.sort_unstable();
+        waiting.dedup();
         waiting
     }
 
-    fn solve(&self, tails: Vec<Vec<JobId>>, waiting: Vec<JobId>, search: Search) -> Draft {
-        let mut best = Draft {
-            tails,
-            missed: Vec::new(),
-        };
-        self.insert(&mut best, waiting);
-        self.polish(&mut best);
-        let mut cost = self.total(&best);
-        let mut random = Random(search.seed.max(1));
-        for _ in 0..search.rounds {
-            let mut draft = best.clone();
-            let waiting = self.ruin(&mut draft, &mut random);
-            self.insert(&mut draft, waiting);
-            let new = self.total(&draft);
-            if new < cost {
-                best = draft;
-                cost = new;
+    /// All placed jobs, those most like a random one first.
+    fn near(&self, placed: &[u32], random: &mut Random) -> Vec<u32> {
+        let seed = placed[random.below(placed.len())];
+        let mut near = placed.to_vec();
+        near.sort_by_cached_key(|&id| self.problem.apart(seed, id));
+        near
+    }
+
+    /// The shorter of two rounds picked at random.
+    fn one_round(draft: &Draft, random: &mut Random) -> Vec<u32> {
+        let used: Vec<&Vec<u32>> = draft.tails.iter().filter(|t| !t.is_empty()).collect();
+        let (a, b) = (random.below(used.len()), random.below(used.len()));
+        if used[a].len() <= used[b].len() {
+            used[a].clone()
+        } else {
+            used[b].clone()
+        }
+    }
+
+    /// A run of consecutive visits from each of several neighbouring rounds.
+    fn strings(&self, draft: &Draft, placed: &[u32], take: usize, random: &mut Random) -> Vec<u32> {
+        let mut torn: Vec<u32> = Vec::new();
+        let mut visited = vec![false; draft.tails.len()];
+        for id in self.near(placed, random) {
+            if torn.len() >= take {
+                break;
+            }
+            let Some((vehicle, at)) = draft.tails.iter().enumerate().find_map(|(v, tail)| {
+                let at = tail.iter().position(|&other| other == id)?;
+                (!visited[v]).then_some((v, at))
+            }) else {
+                continue;
+            };
+            visited[vehicle] = true;
+            let tail = &draft.tails[vehicle];
+            let length = 1 + random.below(tail.len().min(take - torn.len()));
+            let first = at.saturating_sub(random.below(length));
+            torn.extend(&tail[first.min(tail.len() - length)..][..length]);
+        }
+        torn
+    }
+
+    /// Place jobs one after another in the order given, each where it costs least.
+    /// Cheaper than weighing regrets, and it makes different mistakes.
+    fn insert_in_turn(&self, draft: &mut Draft, waiting: Vec<u32>) {
+        for id in waiting {
+            let best = self
+                .can
+                .iter()
+                .filter_map(|&v| self.best_in(v, &draft.tails[v], id))
+                .min_by_key(|spot| spot.added);
+            match best {
+                Some(spot) if spot.added < self.problem.unplaced(id) => {
+                    draft.tails[spot.engineer].insert(spot.at, id);
+                }
+                _ => draft.missed.push(id),
             }
         }
-        self.polish(&mut best);
-        best
+    }
+
+    fn rebuild(&self, draft: &mut Draft, mut waiting: Vec<u32>, random: &mut Random) {
+        match random.below(3) {
+            0 => return self.insert(draft, waiting),
+            // In no particular order.
+            1 => {
+                for i in (1..waiting.len()).rev() {
+                    waiting.swap(i, random.below(i + 1));
+                }
+            }
+            _ => waiting.sort_by_key(|&id| (self.problem.deadline(id), id)),
+        }
+        self.insert_in_turn(draft, waiting);
     }
 }
 
-impl Day {
-    /// Solve for one weighting of calls against driving.
-    fn repair_with(&self, call_weight: i64, balance: i64, search: Search, yardstick: Time) -> Plan {
-        let starts: Vec<Start> = (0..self.team.len()).map(|e| self.start(e)).collect();
-        let can: Vec<usize> = (0..self.team.len())
-            .filter(|&e| starts[e].time.is_some())
-            .collect();
-        // A van that cannot work gives up everything it has not begun.
-        let tails: Vec<Vec<JobId>> = (0..self.team.len())
-            .map(|e| {
-                if starts[e].time.is_some() {
-                    self.tail(e)
-                } else {
-                    Vec::new()
-                }
-            })
-            .collect();
-        let kept: Vec<JobId> = starts
-            .iter()
-            .flat_map(|s| &s.fixed)
-            .chain(tails.iter().flatten())
-            .copied()
-            .collect();
-        let waiting: Vec<JobId> = self
-            .jobs
-            .keys()
-            .copied()
-            .filter(|id| !kept.contains(id))
-            .collect();
-
-        let solver = Solver {
-            day: self,
-            starts,
-            can,
-            call_weight,
-            balance,
-        };
-        let draft = solver.solve(tails, waiting, search);
-        self.finish(&solver.starts, draft, yardstick)
-    }
-
-    fn finish(&self, starts: &[Start], draft: Draft, yardstick: Time) -> Plan {
-        let mut stops = BTreeMap::new();
-        let mut routes = Vec::with_capacity(self.team.len());
-        let mut driving = 0;
-        for (engineer, (start, tail)) in starts.iter().zip(draft.tails).enumerate() {
-            for id in &start.fixed {
-                stops.insert(*id, self.stops[id]);
-            }
-            if start.time.is_some() {
-                let (left, _) = self.run(engineer, start, tail.iter().copied(), |id, stop| {
-                    stops.insert(id, stop);
-                });
-                driving += left;
-            }
-            let mut route = start.fixed.clone();
-            route.extend(tail);
-            routes.push(route);
+/// Place `waiting` into `tails`, then keep improving until `again` says to stop.
+/// The same input, seed and number of rounds give the same answer.
+pub fn improve<P: Problem>(
+    problem: &P,
+    can: &[usize],
+    tails: Vec<Vec<u32>>,
+    waiting: Vec<u32>,
+    seed: u64,
+    mut again: impl FnMut() -> bool,
+) -> Draft {
+    let solver = Solver { problem, can };
+    let mut best = Draft {
+        tails,
+        missed: Vec::new(),
+    };
+    solver.insert(&mut best, waiting);
+    solver.polish(&mut best);
+    let mut best_cost = solver.total(&best);
+    let (mut current, mut cost) = (best.clone(), best_cost);
+    // Late acceptance: a draft is kept if it beats what was held a while ago, so
+    // the search can walk through worse answers to reach better ones.
+    let mut history = [best_cost; MEMORY];
+    let mut random = Random(seed.max(1));
+    let mut round = 0;
+    while again() {
+        let mut draft = current.clone();
+        let waiting = solver.ruin(&mut draft, &mut random);
+        solver.rebuild(&mut draft, waiting, &mut random);
+        let new = solver.total(&draft);
+        if new < best_cost {
+            solver.polish(&mut draft);
+            best_cost = solver.total(&draft);
+            best = draft.clone();
+            (current, cost) = (draft, best_cost);
+        } else if new <= cost || new < history[round % MEMORY] {
+            (current, cost) = (draft, new);
         }
-        let mut told: Vec<JobId> = stops
-            .iter()
-            .filter(|&(&id, &stop)| {
-                // A new job's customer is told when it is first given a time.
-                self.changed(id, stop) || (!self.stops.is_empty() && !self.stops.contains_key(&id))
-            })
-            .map(|(&id, _)| id)
-            .collect();
-        told.sort_by_key(|id| (stops[id].start, *id));
-        let late = stops
-            .iter()
-            .filter(|&(id, stop)| stop.start > self.jobs[id].to)
-            .count();
-        let mut missed = draft.missed;
-        missed.sort_unstable();
-        Plan {
-            routes,
-            stops,
-            missed,
-            told,
-            driving,
-            extra_driving: i64::from(driving) - i64::from(yardstick),
-            late,
-        }
+        let held = &mut history[round % MEMORY];
+        *held = (*held).min(cost);
+        round += 1;
     }
-
-    /// Driving left if nothing had gone wrong: what extra driving is measured from.
-    fn yardstick(&self) -> Time {
-        let mut calm = self.clone();
-        calm.away.fill(Vec::new());
-        (0..calm.team.len())
-            .map(|e| {
-                let start = calm.start(e);
-                calm.run(e, &start, calm.tail(e).into_iter(), |_, _| {}).0
-            })
-            .sum()
-    }
-
-    /// The plan for a day that has none yet.
-    #[must_use]
-    pub fn plan(&self, search: Search) -> Plan {
-        self.repair_with(0, BALANCE, search, self.yardstick())
-    }
-
-    /// Ways to repair the day. None of them is beaten by another on jobs missed,
-    /// late visits, customers to call and extra driving at once; the gentlest on
-    /// customers comes first among equals.
-    ///
-    /// # Panics
-    ///
-    /// Only if the search itself has a bug.
-    #[must_use]
-    pub fn repairs(&self, search: Search) -> Vec<Plan> {
-        let yardstick = self.yardstick();
-        // Each weighting is independent, so they are solved side by side. The
-        // answer is the same as one after another.
-        let plans = std::thread::scope(|scope| {
-            CALL_WEIGHTS
-                .map(|weight| scope.spawn(move || self.repair_with(weight, 0, search, yardstick)))
-                .map(|solving| solving.join().expect("a repair does not panic"))
-        });
-        let mut kept: Vec<Plan> = Vec::new();
-        for plan in plans {
-            let score = plan.score();
-            let beats = |a: [i64; 4], b: [i64; 4]| a.iter().zip(b).all(|(&x, y)| x <= y);
-            if kept.iter().any(|other| beats(other.score(), score)) {
-                continue;
-            }
-            kept.retain(|other| !beats(score, other.score()));
-            kept.push(plan);
-        }
-        kept.sort_by_key(Plan::score);
-        kept
-    }
+    best
 }

@@ -2,7 +2,7 @@
 
 use crate::{
     day::{Cause, Day, JobId, SHIFT_END, Stop, Time},
-    search::Plan,
+    repair::Plan,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,7 +130,7 @@ impl Day {
         (0..=tail.len()).any(|at| {
             let mut in_time = true;
             let with = tail[..at].iter().chain([&id]).chain(&tail[at..]).copied();
-            let (_, home) = self.run(engineer, &start, with, |id, stop| {
+            let (_, home) = self.run(engineer, &start, self.with_jobs(with), |id, stop| {
                 in_time &= stop.start <= self.jobs[&id].to;
             });
             in_time && home <= SHIFT_END

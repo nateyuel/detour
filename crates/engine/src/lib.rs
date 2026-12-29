@@ -6,9 +6,10 @@
 
 mod day;
 mod explain;
+mod repair;
 mod schedule;
-mod search;
+pub mod search;
 
 pub use day::{Away, Cause, Day, Disruption, Engineer, Job, JobId, Stop, Time, Travel, at};
 pub use explain::Reason;
-pub use search::{Plan, Search};
+pub use repair::{Plan, Search};

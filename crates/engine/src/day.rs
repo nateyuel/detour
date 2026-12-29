@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::search::Plan;
+use crate::repair::Plan;
 
 /// Seconds since midnight, or a length of time in seconds.
 pub type Time = u32;
