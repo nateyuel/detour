@@ -77,9 +77,6 @@
     background: #121412;
     color: #fff;
     border-bottom: 1.5px solid var(--ink);
-    transition:
-      background 0.25s,
-      color 0.25s;
   }
 
   .bar.open {
@@ -990,9 +987,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
-    .desk .job {
-      transition: none;
+    * {
+      transition: none !important;
     }
   }
 }

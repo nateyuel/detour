@@ -46,6 +46,12 @@ describe.skipIf(!WEB)("in a real browser", () => {
     await page.goto(WEB!);
     await button("Van broke down").waitFor();
     await sound(page, "the day");
+    const moving = await page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((e) => !/^(0s(, )?)+$/.test(getComputedStyle(e).transitionDuration))
+        .map((e) => e.className),
+    );
+    expect(moving, "asked for less motion").toEqual([]);
 
     await button("Van broke down").click();
     await button(/^Apply/).waitFor();

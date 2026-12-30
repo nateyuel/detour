@@ -28,7 +28,7 @@ function screen(url: string) {
   return { seen, connection };
 }
 
-it.skipIf(!API)("two screens see the same day through a repair and a reconnect", async () => {
+it.skipIf(!API)("two screens see the same day through a repair and a reconnect", { timeout: 60_000 }, async () => {
   const url = liveUrl(API!, await createDay(API!));
   const desk = screen(url);
   let phone = screen(url);
