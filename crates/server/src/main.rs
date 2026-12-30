@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
-use std::time::Duration;
+use std::{net::SocketAddr, time::Duration};
 
-use detour_server::{config::Config, health, models::Models, rooms::Rooms, routes};
+use detour_server::{Settings, config::Config, health, models::Models, rooms::Rooms, routes};
 use sqlx::postgres::PgPoolOptions;
 use tokio::{net::TcpListener, signal};
 use tracing_subscriber::EnvFilter;
@@ -25,12 +25,20 @@ async fn main() -> Result<()> {
     // Built before listening, so the first visitor does not wait for it.
     rooms.sample().await?;
     tokio::spawn(tidy(rooms.clone()));
-    let models = Models::new(config.providers);
+    let settings = Settings {
+        models: Models::new(config.providers),
+        limits: config.limits,
+        web_origins: config.web_origins,
+    };
+    let app = routes(pool, rooms, settings);
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(address = %config.bind_addr, "listening");
-    axum::serve(listener, routes(pool, rooms, models, config.web_origins))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 

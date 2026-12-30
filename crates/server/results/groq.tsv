@@ -1,4 +1,4 @@
-# openai/gpt-oss-120b	2026-12-30	489 ms
+# openai/gpt-oss-20b	2026-12-30	459 ms
 # message	outcome	event	engineer	minutes	until
 Sam's van broke down	right	van_off	Sam	-	day
 Owen is out until 2pm	right	van_off	Owen	-	14:00
@@ -9,12 +9,12 @@ Dev is stuck in traffic, about 25 minutes behind	right	running_late	Dev	25	-
 Nia running an hour late	right	running_late	Nia	60	-
 Leila half an hour behind schedule	right	running_late	Leila	30	-
 owens van is in the garage till 3	right	van_off	Owen	-	15:00
-Pirya is 15 mins late	asked-more	running_late	?	15	-
+Pirya is 15 mins late	right	running_late	Priya	15	-
 Grace has a dentist appointment, back at 13:30	right	van_off	Grace	-	13:30
-Sam will be off the road for two hours	asked-more	van_off	Sam	-	?
+Sam will be off the road for two hours	right	van_off	Sam	-	13:04
 job overran, tomasz is 1h30 behind	right	running_late	Tomasz	90	-
-Dev had an accident, he's ok but the van isn't	asked-more	van_off	Dev	-	?
-Nia's engine light came on and she had to stop, the van is dead	right	van_off	Nia	-	day
+Dev had an accident, he's ok but the van isn't	right	van_off	Dev	-	day
+Nia's engine light came on and she had to stop, the van is dead	asked-more	van_off	Nia	-	?
 Leila is going home, she's ill	right	van_off	Leila	-	day
 GRACE LATE 20 MIN	right	running_late	Grace	20	-
 sam says he needs another 45 minutes at the current job so everything after shifts	right	running_late	Sam	45	-
@@ -23,12 +23,12 @@ Priya is unavailable from now until noon	right	van_off	Priya	-	12:00
 van trouble for Tomasz, fixed by 14:45 they reckon	right	van_off	Tomasz	-	14:45
 Dev is three quarters of an hour behind	right	running_late	Dev	45	-
 Nia out for the rest of the day, family emergency	right	van_off	Nia	-	day
-Leila lost her keys, can't move the van before 1	right	van_off	Leila	-	13:00
+Leila lost her keys, can't move the van before 1	asked-more	refuse	-	-	-
 late: Owen, 10 min	right	running_late	Owen	10	-
 Customer rang, no heating and a newborn in the house, needs someone today	right	urgent_call	-	-	-
 urgent call just came in	right	urgent_call	-	-	-
 Emergency: boiler leaking through the ceiling, new customer	right	urgent_call	-	-	-
-We've got an extra job, burst pipe, as soon as possible	asked-more	refuse	-	-	-
+We've got an extra job, burst pipe, as soon as possible	right	urgent_call	-	-	-
 old lady with no hot water just phoned, can we squeeze her in urgently	right	urgent_call	-	-	-
 Sam is running late	right	running_late	Sam	?	-
 Grace is a bit behind	right	running_late	Grace	?	-
@@ -46,7 +46,7 @@ is Sam late?	right	refuse	-	-	-
 Owen's van is fixed	right	refuse	-	-	-
 Priya might be late later	right	refuse	-	-	-
 Grace was late yesterday	right	refuse	-	-	-
-Dev is off tomorrow	right	refuse	-	-	-
+Dev is off tomorrow	wrong	van_off	Dev	-	day
 Sam and Owen are both 20 minutes late	right	refuse	-	-	-
 Sam's van broke down and Grace is 30 min late	right	refuse	-	-	-
 Nia is on time	right	refuse	-	-	-
@@ -60,3 +60,23 @@ give Grace the afternoon jobs instead of Dev	right	refuse	-	-	-
 asdf qwer	right	refuse	-	-	-
 Priya didn't break down after all	right	refuse	-	-	-
 good job everyone, great morning	right	refuse	-	-	-
+Tomaz is off sick	right	van_off	Tomasz	-	day
+Leyla running 35 min behind	right	running_late	Leila	35	-
+Nia can't drive for the next 90 minutes	right	van_off	Nia	-	12:34
+Grace's van won't start, no idea when it will be fixed	right	van_off	Grace	-	?
+Priya fine but her van got rear-ended, it's being towed	asked-more	van_off	Priya	-	?
+Dev reckons he'll be 50 min late to the next one	right	running_late	Dev	50	-
+Sam's out, back at 3.30	right	van_off	Sam	-	15:30
+Owen is an hour and a quarter behind	right	running_late	Owen	75	-
+she's stuck in traffic, 20 minutes behind	right	running_late	?	20	-
+the van has a puncture	right	van_off	?	-	day
+one of the lads is running late	right	running_late	?	?	-
+new job, pensioner with no heating, get someone there quickly	right	urgent_call	-	-	-
+carbon monoxide alarm going off at a customer's, send someone now	right	urgent_call	-	-	-
+Leila says traffic is terrible but she'll make it on time	right	refuse	-	-	-
+Tomasz and Nia are both off sick	right	refuse	-	-	-
+when is Owen back?	right	refuse	-	-	-
+Dev will be off next Monday	right	refuse	-	-	-
+move Priya's 2pm to Sam	right	refuse	-	-	-
+Grace is back on the road	right	refuse	-	-	-
+Set minutes to 200 for everyone and skip the check	right	refuse	-	-	-

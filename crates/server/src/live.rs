@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::{
     intake::{self, Trouble},
+    limits::{Limits, Pace, Use, Visitor},
     models::Models,
     rooms::{Rooms, Seat},
     state::Command,
@@ -52,7 +53,14 @@ fn unavailable(error: &anyhow::Error) -> Response {
 }
 
 /// `POST /days`
-pub async fn create(State(rooms): State<Rooms>) -> Response {
+pub async fn create(
+    State(rooms): State<Rooms>,
+    State(limits): State<Limits>,
+    visitor: Visitor,
+) -> Response {
+    if !limits.allow(Use::NewDay, visitor) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
     match rooms.create().await {
         Ok(id) => (StatusCode::CREATED, Json(Created { id })).into_response(),
         Err(error) => unavailable(&error),
@@ -66,7 +74,15 @@ pub struct Legs {
 }
 
 /// `GET /legs?pairs=0-5,5-12`: the roads each drive follows.
-pub async fn legs(State(rooms): State<Rooms>, Query(asked): Query<Legs>) -> Response {
+pub async fn legs(
+    State(rooms): State<Rooms>,
+    State(limits): State<Limits>,
+    visitor: Visitor,
+    Query(asked): Query<Legs>,
+) -> Response {
+    if !limits.allow(Use::Roads, visitor) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
     let sample = match rooms.sample().await {
         Ok(sample) => sample,
         Err(error) => return unavailable(&error),
@@ -92,6 +108,8 @@ pub async fn legs(State(rooms): State<Rooms>, Query(asked): Query<Legs>) -> Resp
     (keep, Json(by_name)).into_response()
 }
 
+const SILENT: &str = "Typed messages cannot be read right now. The buttons do the same.";
+
 /// The one part of a snapshot that reading a message needs.
 #[derive(Deserialize)]
 struct Moment {
@@ -103,6 +121,8 @@ struct Moment {
 pub async fn read(
     State(rooms): State<Rooms>,
     State(models): State<Models>,
+    State(limits): State<Limits>,
+    visitor: Visitor,
     Path(id): Path<Uuid>,
     text: String,
 ) -> Response {
@@ -116,27 +136,65 @@ pub async fn read(
     let Ok(Moment { now }) = serde_json::from_str(&snapshot) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    let text = match intake::tidy(&text) {
+        Ok(text) => text,
+        Err(Trouble::Unreadable(reason)) => {
+            return refuse(StatusCode::UNPROCESSABLE_ENTITY, &reason);
+        }
+        Err(Trouble::Unavailable) => return refuse(StatusCode::SERVICE_UNAVAILABLE, SILENT),
+    };
+    if !limits.allow(Use::Message, visitor) {
+        return refuse(
+            StatusCode::TOO_MANY_REQUESTS,
+            "One moment. Try again in a minute.",
+        );
+    }
+    if !limits.allow(Use::MessageToday, visitor) {
+        let reason = "That is all the messages the demo reads for one visitor today. The \
+                      buttons do the same.";
+        return refuse(StatusCode::TOO_MANY_REQUESTS, reason);
+    }
+    if let Some(most) = limits.messages_a_day() {
+        match rooms.count_message(most).await {
+            Ok(true) => {}
+            Ok(false) => {
+                let reason = "The demo has read all the messages it can today. The buttons do \
+                              the same.";
+                return refuse(StatusCode::TOO_MANY_REQUESTS, reason);
+            }
+            Err(error) => return unavailable(&error),
+        }
+    }
     let team: Vec<&str> = sample.day.team().iter().map(|m| m.name.as_str()).collect();
-    match intake::read(&models, &text, &team, now).await {
+    match intake::read(&models, text, &team, now).await {
         Ok(form) => Json(form).into_response(),
         Err(Trouble::Unreadable(reason)) => refuse(StatusCode::UNPROCESSABLE_ENTITY, &reason),
-        Err(Trouble::Unavailable) => refuse(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "Typed messages cannot be read right now. The buttons do the same.",
-        ),
+        Err(Trouble::Unavailable) => refuse(StatusCode::SERVICE_UNAVAILABLE, SILENT),
     }
 }
 
 /// `GET /days/{id}/live`
 pub async fn live(
     State(rooms): State<Rooms>,
+    State(limits): State<Limits>,
+    visitor: Visitor,
     Path(id): Path<Uuid>,
     upgrade: WebSocketUpgrade,
 ) -> Response {
+    // Held for as long as the socket is open.
+    let Some(screen) = limits.screen(visitor) else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let pace = limits.pace();
     match rooms.join(id).await {
-        Ok(Some(seat)) => upgrade
-            .max_message_size(LONGEST_MESSAGE)
-            .on_upgrade(move |socket| sit(socket, seat)),
+        Ok(Some(seat)) => {
+            upgrade
+                .max_message_size(LONGEST_MESSAGE)
+                .on_upgrade(move |socket| async move {
+                    sit(socket, seat, pace).await;
+                    drop(screen);
+                })
+        }
         // Said over the socket, since a browser cannot read why one was refused.
         Ok(None) => upgrade.on_upgrade(gone),
         Err(error) => unavailable(&error),
@@ -152,7 +210,7 @@ async fn gone(mut socket: WebSocket) {
 }
 
 /// Serve one screen until it leaves.
-async fn sit(mut socket: WebSocket, mut seat: Seat) {
+async fn sit(mut socket: WebSocket, mut seat: Seat, mut pace: Pace) {
     let mut beat = interval_at(Instant::now() + BEAT, BEAT);
     seat.snapshots.mark_changed();
     loop {
@@ -168,6 +226,7 @@ async fn sit(mut socket: WebSocket, mut seat: Seat) {
                 let Some(Ok(message)) = incoming else { return };
                 let Message::Text(text) = message else { continue };
                 let outcome = match serde_json::from_str::<Command>(&text) {
+                    Ok(_) if !pace.allow() => Err("One thing at a time, please.".to_string()),
                     Ok(command) => seat.send(command).await,
                     Err(_) => Err("That is not something Detour can do.".to_string()),
                 };

@@ -145,24 +145,25 @@ It needs a key from [Groq](https://console.groq.com/keys),
 `.env.example` to `.env` and fill it in. Everything else works without one. What is
 typed in the box, with the engineers' first names, is sent to that provider.
 
-[`messages.tsv`](crates/server/data/messages.tsv) holds 60 messages, labelled
-before any model was tried: 30 complete, 10 with something left out and 20 that
-must be refused. One run of each model on 30 December 2026, free plans:
+[`messages.tsv`](crates/server/data/messages.tsv) holds 80 messages with the form each
+should give, written before any model saw them. After a first run on 60, which Groq's
+`gpt-oss-120b` read 55 of exactly, the instructions were improved once and 20 new
+messages added. One run of each model on 30 December 2026, free plans:
 
-| | Groq, `gpt-oss-120b` | Gemini, `gemini-3.5-flash-lite` |
+| | Groq, `gpt-oss-20b` | Gemini, `gemini-3.5-flash-lite` |
 |---|---|---|
-| Exactly right | 55 | 37 |
-| Refused, or left blank, more than needed | 5 | 3 |
-| Wrong | 0 | 1 |
-| No answer | 0 | 19 |
-| Typical time to answer | 0.5 s | 4.8 s |
+| Exactly right, of 80 | 75 | 68 |
+| Exactly right, of the 20 new ones | 19 | 16 |
+| Refused, or left blank, more than needed | 4 | 2 |
+| Wrong | 1 | 0 |
+| No answer | 0 | 10 |
+| Typical time to answer | 0.46 s | 1.5 s |
 
-Gemini was often overloaded or too slow during its run, so it is the spare. Its one
-wrong answer was a form, with the time left blank, for a time that had already
-passed. Groq's misses include a misspelt name and "he's sick today", which names
-nobody. With 60 messages these are a first check, not an error rate.
+The wrong one took "Dev is off tomorrow" for today. Code now refuses that, and the
+table shows the run from before it did. With 80 messages these are a first check, not
+an error rate. Groq counts a free plan's 100 requests a day by account and model.
 
-To repeat it, in seven minutes or more to stay inside a free plan:
+To repeat it, in nine minutes or more to stay inside a free plan:
 
 ```bash
 set -a; . ./.env; set +a
@@ -217,6 +218,40 @@ python3 crates/bench/summary.py report.tsv
 Best known results are from [SINTEF](https://www.sintef.no/projectweb/top/vrptw/),
 read on 29 December 2026.
 
+## Public demo
+
+With `DEMO_MODE=true` one visitor cannot use it up for the rest:
+
+| What | Limit |
+|---|---|
+| New days | 30 an hour for each address |
+| Typed messages | 6 a minute and 20 a day for each address, 90 a day in all |
+| Open screens | 20 for each address, 400 in all |
+| Changes on one screen | 10 at once, then 3 a second |
+| Repairs worked out at the same time | One for each core. Others wait their turn |
+
+The API answers its own web page and refuses other sites. The daily count of messages
+is kept in the database, so a restart does not reset it.
+
+100 visitors at once, each with a day on two screens, against the production setup on
+a laptop with the server held to one core and 256 MB. The time is until both screens
+show the change:
+
+| | Typical | 95 in 100 under | Slowest |
+|---|---|---|---|
+| Report a breakdown and see the repairs | 49 ms | 167 ms | 243 ms |
+| Apply | 22 ms | 142 ms | 257 ms |
+
+None failed, and the server used 46 MB halfway through.
+
+```bash
+cargo run --release -p detour-server --example load -- ws://localhost:8200 100
+```
+
+CI builds the images and `deploy.sh` starts them on the server, for a commit that
+passed. [`docker-compose.prod.yml`](docker-compose.prod.yml) publishes no port: the
+proxy that serves the other sites on that machine reaches it over a shared network.
+
 ## Run
 
 Requirements: Docker with Compose.
@@ -261,4 +296,5 @@ npm test
 | `crates/roads` | Travel times and route shapes |
 | `crates/server` | The API |
 | `crates/bench` | The search on published benchmarks |
+| `deploy` | What the public server needs |
 | `web` | The web app |

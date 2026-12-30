@@ -1,0 +1,78 @@
+# The public server. Nothing here publishes a port: the web server that already owns
+# ports 80 and 443 there reaches Detour over the `edge` network (deploy/detour.caddy).
+name: detour-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  web:
+    <<: *service
+    image: ghcr.io/nateyuel/detour-web:${TAG:?set TAG to a commit}
+    networks:
+      edge:
+        aliases: [detour-web]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  server:
+    <<: *service
+    image: ghcr.io/nateyuel/detour-server:${TAG}
+    environment:
+      DATABASE_URL: postgres://detour:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}@db:5432/detour
+      WEB_ORIGINS: ${WEB_ORIGIN:-https://detour.68-210-144-189.sslip.io}
+      DEMO_MODE: "true"
+      DEMO_MESSAGES_PER_DAY: ${DEMO_MESSAGES_PER_DAY:-}
+      # Safe because only the proxy can reach this service, and it sets the header.
+      TRUST_PROXY: "true"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    networks:
+      default:
+      edge:
+        aliases: [detour-server]
+    mem_limit: 256m
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "detour-server", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+
+  # Not backed up: every day in it is deleted after 24 hours.
+  db:
+    <<: *service
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: detour
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: detour
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U detour -d detour"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  # Shared with the proxy only. Made by deploy/server-setup.sh.
+  edge:
+    external: true
+
+volumes:
+  db-data:

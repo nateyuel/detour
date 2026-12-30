@@ -1,0 +1,26 @@
+# Copied by deploy.sh to where the server's Caddy imports sites from.
+{$DETOUR_ADDRESS:detour.68-210-144-189.sslip.io} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle_path /api/* {
+		# A typed message is a sentence.
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy detour-server:8200
+	}
+
+	handle {
+		encode zstd gzip
+		# Short, as the map's worker has to match the page after a deploy.
+		@map path /map/*
+		header @map >Cache-Control "public, max-age=3600"
+		reverse_proxy detour-web:3000
+	}
+}

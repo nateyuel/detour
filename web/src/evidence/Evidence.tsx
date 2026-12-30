@@ -270,6 +270,7 @@ function Reading() {
   const [first] = results.reading;
   const count = (list: { outcome: string }[], outcome: Outcome) =>
     list.filter((o) => o.outcome === outcome).length;
+  const unseen = first.outcomes.slice(-labels.fresh);
   return (
     <Section
       id="reading"
@@ -278,7 +279,9 @@ function Reading() {
       <p>
         The right form for {first.outcomes.length} messages was written down before any model saw
         them: {labels.complete} say everything, {labels.incomplete} leave something out and{" "}
-        {labels.refuse} must be refused. A form is always
+        {labels.refuse} must be refused. The instructions to the model were improved once after
+        the first {first.outcomes.length - labels.fresh}. The other {labels.fresh} were new to
+        it, and {first.provider} read {count(unseen, "right")} of those exactly. A form is always
         shown to a person before it is used.
       </p>
       {results.reading.map((run) => {
@@ -319,8 +322,8 @@ function Reading() {
         );
       })}
       <Limits command={`cargo run -p detour-server --example read -- groq ${first.date}`}>
-        An error rate: {first.outcomes.length} messages are a first check. Gemini was often
-        overloaded or too slow while it was measured, which is why it is only the spare.
+        An error rate: {first.outcomes.length} messages are a first check. Gemini did not
+        always answer in time, which is why it is only the spare.
       </Limits>
     </Section>
   );

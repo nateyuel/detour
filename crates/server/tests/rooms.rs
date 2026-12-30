@@ -295,7 +295,7 @@ async fn only_the_web_app_may_read_a_new_day_from_another_address() {
 
     let allowed = "access-control-allow-origin";
     assert_eq!(ours.headers()[allowed], "http://localhost:3200");
-    assert!(!other.headers().contains_key(allowed));
+    assert_eq!(other.status(), 403);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -337,5 +337,23 @@ async fn a_quiet_day_still_says_it_is_there() {
         said.into_text().expect("text").as_str(),
         r#"{"type":"here"}"#
     );
+    server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_site_cannot_watch_a_day() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let (address, server) = serve().await;
+    let id = create(&address).await;
+    let ask = async |origin: &str| {
+        let url = format!("ws://{address}/days/{id}/live");
+        let mut request = url.into_client_request().expect("a request");
+        let origin = origin.parse().expect("a header");
+        request.headers_mut().insert("origin", origin);
+        connect_async(request).await.is_ok()
+    };
+
+    assert!(ask("http://localhost:3200").await);
+    assert!(!ask("https://example.com").await);
     server.abort();
 }

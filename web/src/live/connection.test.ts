@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connect, type Socket } from "./connection";
+import { connect, createDay, TooMany, type Socket } from "./connection";
 
 function setup() {
   const sockets: (Socket & { sent: string[] })[] = [];
@@ -120,4 +120,12 @@ describe("a screen's connection", () => {
     expect(sockets).toHaveLength(2);
     connection.close();
   });
+});
+
+it("tells a visitor's limit from a server that is down", async () => {
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 429 }));
+  await expect(createDay("http://x")).rejects.toBeInstanceOf(TooMany);
+
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+  await expect(createDay("http://x")).rejects.not.toBeInstanceOf(TooMany);
 });

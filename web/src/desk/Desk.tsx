@@ -35,9 +35,8 @@ export function Desk() {
       <p role="status">
         {status === "gone"
           ? "This day has ended."
-          : failed || status === "lost"
-            ? "The server is not answering."
-            : "Opening the day."}
+          : (failed ??
+            (status === "lost" ? "The server is not answering." : "Opening the day."))}
       </p>
       {status === "gone" || failed ? <a href={NEW_DAY}>Start a new day</a> : null}
     </main>

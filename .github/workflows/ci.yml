@@ -70,3 +70,20 @@ jobs:
         run: |
           npm ci
           npx vitest run e2e
+
+  # The public server is too small to compile on, so it runs what is built here.
+  publish:
+    if: github.event_name == 'push'
+    needs: [rust, web, docker]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # The label ties the image to this repository on GitHub.
+      - run: docker build -t "ghcr.io/nateyuel/detour-server:$GITHUB_SHA" --label org.opencontainers.image.source=https://github.com/nateyuel/detour .
+      - run: docker build -t "ghcr.io/nateyuel/detour-web:$GITHUB_SHA" --label org.opencontainers.image.source=https://github.com/nateyuel/detour --build-arg NEXT_PUBLIC_API_URL=/api web
+      - run: docker push "ghcr.io/nateyuel/detour-server:$GITHUB_SHA"
+      - run: docker push "ghcr.io/nateyuel/detour-web:$GITHUB_SHA"

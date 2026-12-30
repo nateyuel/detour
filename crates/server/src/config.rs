@@ -4,7 +4,10 @@ use std::net::SocketAddr;
 
 use anyhow::{Context, Result};
 
-use crate::models::{Provider, providers};
+use crate::{
+    limits::Limits,
+    models::{Provider, providers},
+};
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -14,10 +17,14 @@ pub struct Config {
     pub web_origins: Vec<String>,
     /// Who can read typed messages. Empty turns that off and nothing else.
     pub providers: Vec<Provider>,
+    pub limits: Limits,
 }
 
 /// Where the web app runs during development.
 pub const LOCAL_WEB: &str = "http://localhost:3200,http://127.0.0.1:3200";
+
+/// Just under what a free Groq key allows.
+const MESSAGES_A_DAY: &str = "90";
 
 impl Config {
     /// Read the settings through `var`, which is `std::env::var` outside tests.
@@ -32,11 +39,23 @@ impl Config {
             .parse()
             .context("BIND_ADDR is not an address such as 0.0.0.0:8200")?;
         let web_origins = origins(&var("WEB_ORIGINS").unwrap_or_else(|| LOCAL_WEB.into()));
+        let on = |name| var(name).is_some_and(|value| value == "true");
+        let limits = if on("DEMO_MODE") {
+            let most = var("DEMO_MESSAGES_PER_DAY").filter(|value| !value.is_empty());
+            let most = most.as_deref().unwrap_or(MESSAGES_A_DAY).parse();
+            Limits::demo(
+                most.context("DEMO_MESSAGES_PER_DAY is not a number")?,
+                on("TRUST_PROXY"),
+            )
+        } else {
+            Limits::default()
+        };
         Ok(Self {
             database_url,
             bind_addr,
             web_origins,
             providers: providers(var),
+            limits,
         })
     }
 }

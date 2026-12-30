@@ -121,12 +121,16 @@ export function connect(
   };
 }
 
+/** The demo has made many days for this address already. */
+export class TooMany extends Error {}
+
 /** Make a day of one's own on the server at `api`, and return its id. */
 export async function createDay(api: string): Promise<string> {
   const response = await fetch(`${api}/days`, {
     method: "POST",
     signal: AbortSignal.timeout(PATIENCE),
   });
+  if (response.status === 429) throw new TooMany();
   if (!response.ok) throw new Error(`The day could not be made (${response.status}).`);
   const { id } = (await response.json()) as { id: string };
   return id;

@@ -23,6 +23,10 @@ const SCHEMA: &str = "
         command jsonb NOT NULL,
         PRIMARY KEY (day_id, seq)
     );
+    CREATE TABLE IF NOT EXISTS messages_read (
+        on_day date PRIMARY KEY,
+        count integer NOT NULL
+    );
 ";
 
 /// # Errors
@@ -98,4 +102,23 @@ pub async fn purge(pool: &PgPool) -> Result<u64> {
             .execute(pool)
             .await?;
     Ok(done.rows_affected())
+}
+
+/// Count one more message for a model today, in UTC. False once there have been
+/// `most`. Kept here so that a restart does not start the count again.
+///
+/// # Errors
+///
+/// If the database cannot be written.
+pub async fn count_message(pool: &PgPool, most: i32) -> Result<bool> {
+    let counted = sqlx::query(
+        "INSERT INTO messages_read AS today
+         SELECT (now() AT TIME ZONE 'utc')::date, 1 WHERE $1 > 0
+         ON CONFLICT (on_day) DO UPDATE SET count = today.count + 1 WHERE today.count < $1
+         RETURNING count",
+    )
+    .bind(most)
+    .fetch_optional(pool)
+    .await?;
+    Ok(counted.is_some())
 }

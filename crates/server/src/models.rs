@@ -9,6 +9,10 @@ use serde_json::{Value, json};
 /// Someone is waiting, and there may be a second provider to try.
 const PATIENCE: Duration = Duration::from_secs(8);
 
+/// Groq counts a free plan's requests by account and model, so the small one has an
+/// allowance that no other project of the same account uses up.
+const GROQ_MODEL: &str = "openai/gpt-oss-20b";
+
 #[derive(Clone)]
 pub struct Provider {
     pub name: &'static str,
@@ -36,7 +40,7 @@ pub fn providers(var: impl Fn(&str) -> Option<String>) -> Vec<Provider> {
     let groq = set("GROQ_API_KEY").map(|key| Provider {
         name: "groq",
         url: "https://api.groq.com/openai/v1".into(),
-        model: set("GROQ_MODEL").unwrap_or_else(|| "openai/gpt-oss-120b".into()),
+        model: set("GROQ_MODEL").unwrap_or_else(|| GROQ_MODEL.into()),
         key,
         effort: "low",
     });
@@ -50,7 +54,7 @@ pub fn providers(var: impl Fn(&str) -> Option<String>) -> Vec<Provider> {
     groq.into_iter().chain(gemini).collect()
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Models {
     client: reqwest::Client,
     providers: Vec<Provider>,

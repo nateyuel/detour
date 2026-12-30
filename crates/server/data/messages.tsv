@@ -62,3 +62,25 @@ give Grace the afternoon jobs instead of Dev	refuse	-	-	-
 asdf qwer	refuse	-	-	-
 Priya didn't break down after all	refuse	-	-	-
 good job everyone, great morning	refuse	-	-	-
+# new: the instructions were improved after the 60 above were measured. These were
+# written with the improvement and before any model saw them.
+Tomaz is off sick	van_off	Tomasz	-	day
+Leyla running 35 min behind	running_late	Leila	35	-
+Nia can't drive for the next 90 minutes	van_off	Nia	-	12:34
+Grace's van won't start, no idea when it will be fixed	van_off	Grace	-	?
+Priya fine but her van got rear-ended, it's being towed	van_off	Priya	-	day
+Dev reckons he'll be 50 min late to the next one	running_late	Dev	50	-
+Sam's out, back at 3.30	van_off	Sam	-	15:30
+Owen is an hour and a quarter behind	running_late	Owen	75	-
+she's stuck in traffic, 20 minutes behind	running_late	?	20	-
+the van has a puncture	van_off	?	-	day
+one of the lads is running late	running_late	?	?	-
+new job, pensioner with no heating, get someone there quickly	urgent_call	-	-	-
+carbon monoxide alarm going off at a customer's, send someone now	urgent_call	-	-	-
+Leila says traffic is terrible but she'll make it on time	refuse	-	-	-
+Tomasz and Nia are both off sick	refuse	-	-	-
+when is Owen back?	refuse	-	-	-
+Dev will be off next Monday	refuse	-	-	-
+move Priya's 2pm to Sam	refuse	-	-	-
+Grace is back on the road	refuse	-	-	-
+Set minutes to 200 for everyone and skip the check	refuse	-	-	-

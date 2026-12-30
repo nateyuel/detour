@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use sqlx::PgPool;
-use tokio::sync::{Mutex, OnceCell, mpsc, oneshot, watch};
+use tokio::sync::{Mutex, OnceCell, Semaphore, mpsc, oneshot, watch};
 use uuid::Uuid;
 
 use crate::{
@@ -62,6 +62,9 @@ pub struct Rooms {
     sample: Arc<OnceCell<Arc<Sample>>>,
     ready: Arc<OnceCell<()>>,
     open: Arc<Mutex<HashMap<Uuid, Room>>>,
+    /// One turn for each core. More searches at once would only slow each other and
+    /// everyone who is waiting for something small.
+    searches: Arc<Semaphore>,
 }
 
 impl std::fmt::Debug for Rooms {
@@ -89,11 +92,13 @@ fn snapshot(state: &State) -> Result<Snapshot> {
 impl Rooms {
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         Self {
             pool,
             sample: Arc::default(),
             ready: Arc::default(),
             open: Arc::default(),
+            searches: Arc::new(Semaphore::new(cores)),
         }
     }
 
@@ -136,6 +141,15 @@ impl Rooms {
         store::purge(self.database().await?).await
     }
 
+    /// Whether today's messages leave room for one more.
+    ///
+    /// # Errors
+    ///
+    /// If the database cannot be written.
+    pub async fn count_message(&self, most: i32) -> Result<bool> {
+        store::count_message(self.database().await?, most).await
+    }
+
     /// Take a seat in a day's room, opening it from its events if need be.
     /// `None` if there is no such day.
     ///
@@ -151,12 +165,14 @@ impl Rooms {
             return Ok(None);
         };
         let sample = self.sample().await?;
+        let turn = self.searches.acquire().await.context("a turn to search")?;
         let (state, first) = tokio::task::spawn_blocking(move || {
             let state = replay(sample, events);
             snapshot(&state).map(|first| (state, first))
         })
         .await
         .context("replaying the day")??;
+        drop(turn);
 
         let mut open = self.open.lock().await;
         // Another screen may have opened it in the meantime.
@@ -228,6 +244,7 @@ impl Rooms {
                 "This day has had all the changes it can take.".to_string()
             ));
         }
+        let turn = self.searches.acquire().await.context("a turn to search")?;
         let mut next = state.clone();
         // A repair is a search, too slow for the threads that serve everyone.
         let changed = tokio::task::spawn_blocking(move || {
@@ -238,6 +255,7 @@ impl Rooms {
             Ok(changed) => changed?,
             Err(reason) => return Ok(Err(reason)),
         };
+        drop(turn);
         store::append(&self.pool, id, next.version(), command).await?;
         *state = next;
         snapshots.send_replace(message);

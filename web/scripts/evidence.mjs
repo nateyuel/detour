@@ -114,9 +114,16 @@ function labels() {
     "minutes",
     "until",
   ]);
+  // Those after this line were written once the first ones had been learned from.
+  const text = readFileSync(new URL("server/data/messages.tsv", crates), "utf8");
+  const fresh = text
+    .slice(text.indexOf("\n# new"))
+    .trim()
+    .split("\n")
+    .filter((line) => !line.startsWith("#")).length;
   const refuse = rows.filter((row) => row.event === "refuse").length;
   const incomplete = rows.filter((row) => Object.values(row).includes("?")).length;
-  return { complete: rows.length - refuse - incomplete, incomplete, refuse };
+  return { complete: rows.length - refuse - incomplete, incomplete, refuse, fresh };
 }
 
 export const evidence = () => ({

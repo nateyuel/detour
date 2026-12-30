@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiUrl } from "@/live/api";
-import { connect, createDay, liveUrl, type Status } from "@/live/connection";
+import { connect, createDay, liveUrl, TooMany, type Status } from "@/live/connection";
 import type { Command, Day } from "@/live/protocol";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -30,7 +30,7 @@ export function useDay() {
   const [refusal, setRefusal] = useState<string | null>(null);
   /** A change has been asked for and not yet answered. */
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const connection = useRef<ReturnType<typeof connect> | null>(null);
 
   useEffect(() => {
@@ -54,7 +54,12 @@ export function useDay() {
           },
         });
       },
-      () => setFailed(true),
+      (error) =>
+        setFailed(
+          error instanceof TooMany
+            ? "This demo has started many days from your network. Try again in an hour."
+            : "The server is not answering.",
+        ),
     );
     return () => {
       left = true;
