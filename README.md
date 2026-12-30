@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network and the repair engine. The server does not use them yet, and the dispatch desk is not built.
+> Work in progress. So far: the road network, the repair engine and the live server. The dispatch desk is not built yet.
 
 ## Roads
 
@@ -59,6 +59,28 @@ cargo run --release -p detour-engine --example measure
 The target was under 1 s at 200 jobs. Over 40 sample breakdowns, the rebuilding
 rounds saved 9% of extra driving compared with moving and swapping alone, for 163
 customer calls instead of 162.
+
+## Live days
+
+Each day is a room: one task owns it, takes changes one at a time, saves each
+accepted one and sends the whole day to every screen watching. A screen that
+drops out reconnects and is up to date from the first message.
+
+- A day is its starting point plus its events, so it is rebuilt exactly after a
+  restart. Events are only ever added.
+- A repair is a proposal until someone applies it. If the day has moved past it,
+  it is refused and a new one is offered.
+- Undo puts the previous plan back, unless a van has already left on the new one.
+- Every visitor gets a day of their own, deleted after 24 hours. Customers are
+  made-up samples at real places.
+
+| Request | Does |
+|---|---|
+| `POST /days` | Makes a day and returns its id |
+| `GET /days/{id}/live` | A `WebSocket`: the day after every change, and commands back |
+
+A test runs two screens through 200 random actions and dropped connections,
+compares them after every one, then restarts the server and compares again.
 
 ## Benchmarks
 
@@ -121,6 +143,10 @@ docker compose up -d db
 DATABASE_URL=postgres://detour:detour@localhost:5433/detour cargo run -p detour-server
 cargo test --workspace
 ```
+
+The server tests need that database. With the whole stack running,
+`DETOUR_API=http://localhost:8200 npm test` in `web` also drives two real screens
+against it.
 
 ```bash
 cd web

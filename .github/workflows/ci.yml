@@ -55,3 +55,15 @@ jobs:
       - run: docker compose up --build --wait --wait-timeout 300
       - run: curl --fail http://localhost:8200/health
       - run: curl --fail --output /dev/null http://localhost:3200
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Two screens on one day, through the running stack
+        working-directory: web
+        env:
+          DETOUR_API: http://localhost:8200
+        run: |
+          npm ci
+          npx vitest run two-screens

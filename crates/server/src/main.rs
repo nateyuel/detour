@@ -1,5 +1,7 @@
 use anyhow::{Context, Result};
-use detour_server::{app, config::Config, health};
+use std::time::Duration;
+
+use detour_server::{config::Config, health, rooms::Rooms, routes};
 use sqlx::postgres::PgPoolOptions;
 use tokio::{net::TcpListener, signal};
 use tracing_subscriber::EnvFilter;
@@ -19,12 +21,28 @@ async fn main() -> Result<()> {
     let pool = PgPoolOptions::new()
         .connect_lazy(&config.database_url)
         .context("DATABASE_URL is not a Postgres address")?;
+    let rooms = Rooms::new(pool.clone());
+    // Built before listening, so the first visitor does not wait for it.
+    rooms.sample().await?;
+    tokio::spawn(tidy(rooms.clone()));
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(address = %config.bind_addr, "listening");
-    axum::serve(listener, app(pool))
+    axum::serve(listener, routes(pool, rooms))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())
+}
+
+/// Delete old days now and then.
+async fn tidy(rooms: Rooms) {
+    let mut every = tokio::time::interval(Duration::from_hours(1));
+    loop {
+        every.tick().await;
+        match rooms.purge().await {
+            Ok(days) => tracing::info!(days, "deleted old days"),
+            Err(error) => tracing::warn!(%error, "could not delete old days"),
+        }
+    }
 }
 
 /// Ctrl-C, or the SIGTERM that `docker stop` sends.

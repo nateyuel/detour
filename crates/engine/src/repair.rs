@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     day::{Day, Job, JobId, SHIFT_END, Stop, Time},
     schedule::{Start, TOLD_AFTER, changed},
@@ -37,7 +39,7 @@ impl Default for Search {
 }
 
 /// A proposed schedule and what it would mean.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
     pub routes: Vec<Vec<JobId>>,
     pub stops: BTreeMap<JobId, Stop>,

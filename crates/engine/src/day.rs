@@ -1,6 +1,8 @@
 //! The day as it stands: who does what, when, and what has happened to it.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
+
+use serde::{Deserialize, Serialize};
 
 use crate::repair::Plan;
 
@@ -25,7 +27,8 @@ pub type JobId = u32;
 #[derive(Debug, Clone)]
 pub struct Travel {
     sites: usize,
-    seconds: Vec<Time>,
+    /// Shared, as a day is copied for every proposal and undo.
+    seconds: Arc<[Time]>,
 }
 
 impl Travel {
@@ -41,7 +44,7 @@ impl Travel {
         );
         Self {
             sites,
-            seconds: table.concat(),
+            seconds: table.concat().into(),
         }
     }
 
@@ -56,13 +59,13 @@ impl Travel {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Engineer {
     pub name: String,
     pub heat_pumps: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Job {
     pub site: usize,
     pub duration: Time,
@@ -73,7 +76,7 @@ pub struct Job {
 }
 
 /// One visit in a schedule.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stop {
     pub engineer: usize,
     pub depart: Time,
@@ -83,7 +86,7 @@ pub struct Stop {
 }
 
 /// A time when an engineer cannot do what was planned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Away {
     pub cause: Cause,
     pub since: Time,
@@ -91,7 +94,8 @@ pub struct Away {
     pub until: Option<Time>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Cause {
     VanOff,
     RunningLate,
@@ -116,7 +120,7 @@ impl Away {
 }
 
 /// Something that happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Disruption {
     VanOff {
         engineer: usize,
@@ -218,6 +222,33 @@ impl Day {
     #[must_use]
     pub fn travel(&self) -> &Travel {
         &self.travel
+    }
+
+    #[must_use]
+    pub fn pins(&self) -> &BTreeMap<JobId, Time> {
+        &self.pins
+    }
+
+    /// Stop insisting on a time.
+    pub fn unpin(&mut self, job: JobId) {
+        self.pins.remove(&job);
+    }
+
+    /// Whether a plan made earlier can still be applied: the clock has not passed
+    /// any departure it would change.
+    #[must_use]
+    pub fn still_holds(&self, plan: &Plan) -> bool {
+        let unchanged = |id, stop: &Stop| plan.stops.get(id) == Some(stop);
+        let under_way = self
+            .stops
+            .iter()
+            .filter(|&(_, &stop)| self.under_way(stop.engineer, stop))
+            .all(|(id, stop)| unchanged(id, stop));
+        under_way
+            && plan
+                .stops
+                .iter()
+                .all(|(id, stop)| self.stops.get(id) == Some(stop) || stop.depart >= self.now)
     }
 
     /// Move the clock forward. Time does not go back.

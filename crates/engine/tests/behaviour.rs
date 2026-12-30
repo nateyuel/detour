@@ -195,3 +195,26 @@ fn reporting_a_broken_van_again_does_not_finish_its_work() {
 
     assert_eq!(day.repairs(Search::default())[0].missed, [1, 2]);
 }
+
+#[test]
+fn a_proposal_goes_stale_when_a_changed_departure_passes() {
+    let mut day = day(&[false, false], &[(1, 9, false), (5, 11, false)]);
+    let broken = day.stops()[&2].engineer;
+    day.disrupt(Disruption::VanOff {
+        engineer: broken,
+        until: None,
+    });
+    let plan = day.repairs(Search::default()).remove(0);
+    assert!(day.still_holds(&plan));
+
+    // Both visits change hands, so the earlier departure is the one that counts.
+    let first = plan.stops[&1].depart;
+    day.advance(first);
+    assert!(
+        day.still_holds(&plan),
+        "leaving right now is still possible"
+    );
+
+    day.advance(first + 1);
+    assert!(!day.still_holds(&plan));
+}

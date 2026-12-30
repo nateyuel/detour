@@ -1,11 +1,14 @@
 //! Why a visit moved, worked out from the plan itself.
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     day::{Cause, Day, JobId, SHIFT_END, Stop, Time},
     repair::Plan,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
 pub enum Reason {
     /// A job that was not on the day before.
     New,

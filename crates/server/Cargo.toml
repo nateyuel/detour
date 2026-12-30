@@ -8,14 +8,19 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
+detour-engine = { path = "../engine" }
+detour-roads = { path = "../roads" }
 serde.workspace = true
+serde_json.workspace = true
+uuid = { version = "1", features = ["v4", "serde"] }
 sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+futures-util = "0.3"
+tokio-tungstenite = "0.29"
 tower.workspace = true
 
 [lints]

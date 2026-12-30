@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { connect, type Socket } from "./connection";
+
+function setup() {
+  const sockets: (Socket & { sent: string[] })[] = [];
+  const handlers = { onDay: vi.fn(), onRefused: vi.fn(), onStatus: vi.fn() };
+  const connection = connect("ws://x", handlers, () => {
+    const socket = {
+      sent: [] as string[],
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      send: (data: string) => socket.sent.push(data),
+      close: () => (socket as Socket).onclose?.(),
+    };
+    sockets.push(socket);
+    return socket;
+  });
+  const last = () => sockets[sockets.length - 1];
+  return { sockets, handlers, connection, last };
+}
+
+describe("a screen's connection", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("passes on days and refusals", () => {
+    const { handlers, last } = setup();
+    last().onopen?.();
+
+    last().onmessage?.({ data: JSON.stringify({ type: "state", version: 3 }) });
+    last().onmessage?.({ data: JSON.stringify({ type: "refused", reason: "No." }) });
+
+    expect(handlers.onDay).toHaveBeenCalledWith({ type: "state", version: 3 });
+    expect(handlers.onRefused).toHaveBeenCalledWith("No.");
+  });
+
+  it("does not queue a change made while disconnected", () => {
+    const { connection, last } = setup();
+
+    expect(connection.send({ type: "undo" })).toBe(false);
+    last().onopen?.();
+    expect(connection.send({ type: "undo" })).toBe(true);
+    last().onclose?.();
+    expect(connection.send({ type: "undo" })).toBe(false);
+
+    expect(last().sent).toEqual(['{"type":"undo"}']);
+  });
+
+  it("comes back after a drop, waiting longer each time it fails", () => {
+    const { sockets, handlers, last } = setup();
+
+    last().onclose?.();
+    expect(handlers.onStatus).toHaveBeenLastCalledWith("lost");
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+
+    last().onclose?.();
+    vi.advanceTimersByTime(999);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(3);
+
+    last().onopen?.();
+    last().onclose?.();
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(4);
+  });
+
+  it("stays away once closed", () => {
+    const { sockets, connection, last } = setup();
+    last().onopen?.();
+
+    connection.close();
+    vi.advanceTimersByTime(60_000);
+
+    expect(sockets).toHaveLength(1);
+  });
+});

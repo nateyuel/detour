@@ -16,17 +16,21 @@ pedantic = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
 anyhow = "1"
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "json", "uuid"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # The repair search is far too slow to test unoptimised.
 [profile.dev.package.detour-engine]
+opt-level = 2
+[profile.dev.package.detour-roads]
+opt-level = 2
+[profile.dev.package.fast_paths]
 opt-level = 2
 
 # Keeps build folders small without losing file and line numbers in backtraces.

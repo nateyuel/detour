@@ -1,0 +1,793 @@
+{
+ "depot": {
+  "lat": 51.448785,
+  "lon": -2.575469
+ },
+ "team": [
+  {
+   "name": "Priya",
+   "heat_pumps": true
+  },
+  {
+   "name": "Sam",
+   "heat_pumps": false
+  },
+  {
+   "name": "Owen",
+   "heat_pumps": true
+  },
+  {
+   "name": "Leila",
+   "heat_pumps": false
+  },
+  {
+   "name": "Tomasz",
+   "heat_pumps": false
+  },
+  {
+   "name": "Grace",
+   "heat_pumps": true
+  },
+  {
+   "name": "Dev",
+   "heat_pumps": false
+  },
+  {
+   "name": "Nia",
+   "heat_pumps": false
+  }
+ ],
+ "jobs": [
+  {
+   "customer": "Okafor",
+   "kind": "Boiler service",
+   "street": "Bridewell Street",
+   "number": 53,
+   "position": {
+    "lat": 51.457223,
+    "lon": -2.593246
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Hughes",
+   "kind": "No hot water",
+   "street": "Days Road",
+   "number": 42,
+   "position": {
+    "lat": 51.453642,
+    "lon": -2.571014
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Lindqvist",
+   "kind": "Gas safety check",
+   "street": "Wilson Place",
+   "number": 89,
+   "position": {
+    "lat": 51.461401,
+    "lon": -2.582173
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Baptiste",
+   "kind": "Gas safety check",
+   "street": "Lower Lamb Street",
+   "number": 66,
+   "position": {
+    "lat": 51.450612,
+    "lon": -2.603612
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Marsh",
+   "kind": "Boiler service",
+   "street": "Pioneer Park",
+   "number": 22,
+   "position": {
+    "lat": 51.447926,
+    "lon": -2.554203
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Iqbal",
+   "kind": "Heat pump service",
+   "street": "Tramway Road",
+   "number": 70,
+   "position": {
+    "lat": 51.440682,
+    "lon": -2.557951
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Penrose",
+   "kind": "Radiator leak",
+   "street": "Goldney Avenue",
+   "number": 42,
+   "position": {
+    "lat": 51.453099,
+    "lon": -2.615074
+   },
+   "from": 840,
+   "to": 960,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Adeyemi",
+   "kind": "Boiler service",
+   "street": "St John Street",
+   "number": 79,
+   "position": {
+    "lat": 51.439977,
+    "lon": -2.600815
+   },
+   "from": 900,
+   "to": 1020,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Clarke",
+   "kind": "Radiator leak",
+   "street": "Clifton Park",
+   "number": 75,
+   "position": {
+    "lat": 51.457386,
+    "lon": -2.622759
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Novak",
+   "kind": "Gas safety check",
+   "street": "University Walk",
+   "number": 47,
+   "position": {
+    "lat": 51.458001,
+    "lon": -2.603425
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Fenwick",
+   "kind": "Radiator leak",
+   "street": "Wellington Crescent",
+   "number": 45,
+   "position": {
+    "lat": 51.487574,
+    "lon": -2.58634
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Rahman",
+   "kind": "Thermostat fitting",
+   "street": "Cotham Road South",
+   "number": 72,
+   "position": {
+    "lat": 51.462252,
+    "lon": -2.597773
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Sutton",
+   "kind": "Heat pump service",
+   "street": "Chapel Lane",
+   "number": 40,
+   "position": {
+    "lat": 51.469278,
+    "lon": -2.546316
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Doyle",
+   "kind": "Thermostat fitting",
+   "street": "Russ Street",
+   "number": 36,
+   "position": {
+    "lat": 51.453524,
+    "lon": -2.579967
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Mercer",
+   "kind": "Thermostat fitting",
+   "street": "East Court",
+   "number": 5,
+   "position": {
+    "lat": 51.43806,
+    "lon": -2.622327
+   },
+   "from": 840,
+   "to": 960,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Osei",
+   "kind": "Boiler service",
+   "street": "Blackswarth Road",
+   "number": 33,
+   "position": {
+    "lat": 51.455315,
+    "lon": -2.551608
+   },
+   "from": 900,
+   "to": 1020,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Tran",
+   "kind": "No hot water",
+   "street": "Morley Street",
+   "number": 39,
+   "position": {
+    "lat": 51.456156,
+    "lon": -2.563488
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Whitlock",
+   "kind": "Thermostat fitting",
+   "street": "The Dingle",
+   "number": 58,
+   "position": {
+    "lat": 51.492367,
+    "lon": -2.643319
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Bianchi",
+   "kind": "Gas safety check",
+   "street": "Broad Walk",
+   "number": 17,
+   "position": {
+    "lat": 51.432163,
+    "lon": -2.577141
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Kaur",
+   "kind": "Heat pump service",
+   "street": "Victoria Grove",
+   "number": 86,
+   "position": {
+    "lat": 51.444164,
+    "lon": -2.587854
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Pritchard",
+   "kind": "Thermostat fitting",
+   "street": "Northcote Road",
+   "number": 81,
+   "position": {
+    "lat": 51.462921,
+    "lon": -2.619746
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Haddad",
+   "kind": "Thermostat fitting",
+   "street": "Daventry Road",
+   "number": 55,
+   "position": {
+    "lat": 51.428437,
+    "lon": -2.585864
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Lowe",
+   "kind": "Boiler service",
+   "street": "Three Queens Lane",
+   "number": 18,
+   "position": {
+    "lat": 51.450567,
+    "lon": -2.59006
+   },
+   "from": 840,
+   "to": 960,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Silva",
+   "kind": "Radiator leak",
+   "street": "Birchwood Road",
+   "number": 63,
+   "position": {
+    "lat": 51.448785,
+    "lon": -2.542078
+   },
+   "from": 900,
+   "to": 1020,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Barrow",
+   "kind": "Radiator leak",
+   "street": "North Road",
+   "number": 2,
+   "position": {
+    "lat": 51.453217,
+    "lon": -2.631136
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Nkemelu",
+   "kind": "Boiler service",
+   "street": "Smeaton Road",
+   "number": 37,
+   "position": {
+    "lat": 51.446922,
+    "lon": -2.620856
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Foster",
+   "kind": "Heat pump service",
+   "street": "Headley Lane",
+   "number": 71,
+   "position": {
+    "lat": 51.42548,
+    "lon": -2.604953
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Yilmaz",
+   "kind": "Radiator leak",
+   "street": "Saville Road",
+   "number": 57,
+   "position": {
+    "lat": 51.474985,
+    "lon": -2.623927
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Ashby",
+   "kind": "Thermostat fitting",
+   "street": "Eastgate Road",
+   "number": 31,
+   "position": {
+    "lat": 51.472905,
+    "lon": -2.569659
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Mensah",
+   "kind": "Boiler service",
+   "street": "Petherbridge Way",
+   "number": 19,
+   "position": {
+    "lat": 51.481361,
+    "lon": -2.577459
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Carver",
+   "kind": "Radiator leak",
+   "street": "Dixon Road",
+   "number": 29,
+   "position": {
+    "lat": 51.435256,
+    "lon": -2.537997
+   },
+   "from": 840,
+   "to": 960,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Dubois",
+   "kind": "Boiler service",
+   "street": "Northumbria Drive",
+   "number": 62,
+   "position": {
+    "lat": 51.482573,
+    "lon": -2.612854
+   },
+   "from": 900,
+   "to": 1020,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Elliot",
+   "kind": "No hot water",
+   "street": "York Street",
+   "number": 81,
+   "position": {
+    "lat": 51.469532,
+    "lon": -2.577012
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Farah",
+   "kind": "Heat pump service",
+   "street": "Albert Road",
+   "number": 32,
+   "position": {
+    "lat": 51.444797,
+    "lon": -2.568664
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Grant",
+   "kind": "Boiler service",
+   "street": "Kennel Lodge Road",
+   "number": 14,
+   "position": {
+    "lat": 51.444327,
+    "lon": -2.636903
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Holt",
+   "kind": "No hot water",
+   "street": "Lockleaze Road",
+   "number": 38,
+   "position": {
+    "lat": 51.490585,
+    "lon": -2.577819
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Ivanova",
+   "kind": "No hot water",
+   "street": "Roman Road",
+   "number": 51,
+   "position": {
+    "lat": 51.471548,
+    "lon": -2.617987
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Jarvis",
+   "kind": "Radiator leak",
+   "street": "Passage Road",
+   "number": 17,
+   "position": {
+    "lat": 51.494972,
+    "lon": -2.617713
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 50,
+   "heat_pump": false
+  },
+  {
+   "customer": "Keating",
+   "kind": "Gas safety check",
+   "street": "Long Ashton Road",
+   "number": 30,
+   "position": {
+    "lat": 51.435365,
+    "lon": -2.647111
+   },
+   "from": 840,
+   "to": 960,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Lam",
+   "kind": "No hot water",
+   "street": "Coombe Lane",
+   "number": 85,
+   "position": {
+    "lat": 51.485132,
+    "lon": -2.630256
+   },
+   "from": 900,
+   "to": 1020,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Moss",
+   "kind": "Heat pump service",
+   "street": "Cromwell Road",
+   "number": 74,
+   "position": {
+    "lat": 51.469541,
+    "lon": -2.592568
+   },
+   "from": 480,
+   "to": 600,
+   "minutes": 70,
+   "heat_pump": true
+  },
+  {
+   "customer": "Nolan",
+   "kind": "Thermostat fitting",
+   "street": "Saint Pauls Road",
+   "number": 35,
+   "position": {
+    "lat": 51.458137,
+    "lon": -2.612277
+   },
+   "from": 540,
+   "to": 660,
+   "minutes": 40,
+   "heat_pump": false
+  },
+  {
+   "customer": "Oyelaran",
+   "kind": "Boiler service",
+   "street": "Station Road",
+   "number": 87,
+   "position": {
+    "lat": 51.434379,
+    "lon": -2.555039
+   },
+   "from": 600,
+   "to": 720,
+   "minutes": 45,
+   "heat_pump": false
+  },
+  {
+   "customer": "Pike",
+   "kind": "No hot water",
+   "street": "Chalks Road",
+   "number": 57,
+   "position": {
+    "lat": 51.461826,
+    "lon": -2.553756
+   },
+   "from": 660,
+   "to": 780,
+   "minutes": 60,
+   "heat_pump": false
+  },
+  {
+   "customer": "Quinn",
+   "kind": "Gas safety check",
+   "street": "Croydon Street",
+   "number": 53,
+   "position": {
+    "lat": 51.460497,
+    "lon": -2.568837
+   },
+   "from": 720,
+   "to": 840,
+   "minutes": 35,
+   "heat_pump": false
+  },
+  {
+   "customer": "Reyes",
+   "kind": "Boiler service",
+   "street": "Broom Hill",
+   "number": 24,
+   "position": {
+    "lat": 51.487538,
+    "lon": -2.547023
+   },
+   "from": 780,
+   "to": 900,
+   "minutes": 45,
+   "heat_pump": false
+  }
+ ],
+ "spare": [
+  {
+   "street": "Chessel Street",
+   "position": {
+    "lat": 51.43995,
+    "lon": -2.611239
+   }
+  },
+  {
+   "street": "Marsh Lane",
+   "position": {
+    "lat": 51.43437,
+    "lon": -2.61369
+   }
+  },
+  {
+   "street": "Priory Road",
+   "position": {
+    "lat": 51.434126,
+    "lon": -2.565953
+   }
+  },
+  {
+   "street": "School Road",
+   "position": {
+    "lat": 51.435202,
+    "lon": -2.546994
+   }
+  },
+  {
+   "street": "Saint John's Lane",
+   "position": {
+    "lat": 51.440737,
+    "lon": -2.58115
+   }
+  },
+  {
+   "street": "Stoke View Road",
+   "position": {
+    "lat": 51.476875,
+    "lon": -2.539439
+   }
+  },
+  {
+   "street": "Wellington Hill West",
+   "position": {
+    "lat": 51.491888,
+    "lon": -2.597052
+   }
+  },
+  {
+   "street": "Redland Road",
+   "position": {
+    "lat": 51.470599,
+    "lon": -2.606121
+   }
+  },
+  {
+   "street": "Manor Road",
+   "position": {
+    "lat": 51.482537,
+    "lon": -2.539771
+   }
+  },
+  {
+   "street": "Cole Road",
+   "position": {
+    "lat": 51.450097,
+    "lon": -2.562926
+   }
+  },
+  {
+   "street": "Flowers Hill",
+   "position": {
+    "lat": 51.429757,
+    "lon": -2.542481
+   }
+  },
+  {
+   "street": "Sydney Row",
+   "position": {
+    "lat": 51.447076,
+    "lon": -2.611744
+   }
+  },
+  {
+   "street": "Lime Trees Road",
+   "position": {
+    "lat": 51.486742,
+    "lon": -2.596591
+   }
+  },
+  {
+   "street": "Fernhurst Road",
+   "position": {
+    "lat": 51.468166,
+    "lon": -2.537868
+   }
+  },
+  {
+   "street": "Circular Road",
+   "position": {
+    "lat": 51.47153,
+    "lon": -2.62991
+   }
+  }
+ ]
+}
