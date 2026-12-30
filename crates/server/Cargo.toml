@@ -10,6 +10,7 @@ anyhow.workspace = true
 axum.workspace = true
 detour-engine = { path = "../engine" }
 detour-roads = { path = "../roads" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
 serde.workspace = true
 serde_json.workspace = true
 uuid = { version = "1", features = ["v4", "serde"] }

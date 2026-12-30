@@ -8,6 +8,7 @@ import { Road } from "@/road/Road";
 import { Changes } from "./Changes";
 import { DeskMap } from "./DeskMap";
 import { calls, headline, offRoad, shown, LAST } from "./model";
+import { Tell } from "./Tell";
 import { Timeline } from "./Timeline";
 import { useDay } from "./useDay";
 import { Ways } from "./Ways";
@@ -207,6 +208,15 @@ export function Board({ day, status, refusal, busy, send }: Props) {
       ) : (
       <main className="desk">
         <section className="left" aria-label="Timeline">
+          <Tell
+            day={day}
+            disabled={disabled}
+            onStart={() => setRunning(false)}
+            onReport={(command) => {
+              if ("engineer" in command) setEngineer(command.engineer);
+              ask(command);
+            }}
+          />
           <div className="quick">
             {off ? (
               <span>

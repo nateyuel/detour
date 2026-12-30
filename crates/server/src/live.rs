@@ -12,12 +12,16 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
+use detour_engine::Time;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::collections::BTreeMap;
 use tokio::time::{Instant, interval_at};
 use uuid::Uuid;
 
 use crate::{
+    intake::{self, Trouble},
+    models::Models,
     rooms::{Rooms, Seat},
     state::Command,
 };
@@ -84,6 +88,41 @@ pub async fn legs(State(rooms): State<Rooms>, Query(asked): Query<Legs>) -> Resp
     // The roads never change while the server runs.
     let keep = [(header::CACHE_CONTROL, "public, max-age=3600")];
     (keep, Json(by_name)).into_response()
+}
+
+/// The one part of a snapshot that reading a message needs.
+#[derive(Deserialize)]
+struct Moment {
+    now: Time,
+}
+
+/// `POST /days/{id}/read`: what a typed message says, as a form to confirm. It
+/// changes nothing.
+pub async fn read(
+    State(rooms): State<Rooms>,
+    State(models): State<Models>,
+    Path(id): Path<Uuid>,
+    text: String,
+) -> Response {
+    let refuse = |status, reason: &str| (status, Json(json!({"reason": reason}))).into_response();
+    let (seat, sample) = match (rooms.join(id).await, rooms.sample().await) {
+        (Ok(Some(seat)), Ok(sample)) => (seat, sample),
+        (Ok(None), _) => return refuse(StatusCode::NOT_FOUND, "This day has ended."),
+        (Err(error), _) | (_, Err(error)) => return unavailable(&error),
+    };
+    let snapshot = seat.snapshots.borrow().clone();
+    let Ok(Moment { now }) = serde_json::from_str(&snapshot) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let team: Vec<&str> = sample.day.team().iter().map(|m| m.name.as_str()).collect();
+    match intake::read(&models, &text, &team, now).await {
+        Ok(form) => Json(form).into_response(),
+        Err(Trouble::Unreadable(reason)) => refuse(StatusCode::UNPROCESSABLE_ENTITY, &reason),
+        Err(Trouble::Unavailable) => refuse(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Typed messages cannot be read right now. The buttons do the same.",
+        ),
+    }
 }
 
 /// `GET /days/{id}/live`

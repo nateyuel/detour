@@ -138,6 +138,76 @@
     border-right: 1.5px solid var(--ink);
   }
 
+  .tell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .tell label {
+    font-weight: 600;
+  }
+
+  .tell :is(input, select) {
+    min-height: 44px;
+    padding: 8px 12px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+
+  .tell > input {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  .tell ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .tell > p {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .tell > p:empty {
+    display: none;
+  }
+
+  .tell.check {
+    align-items: end;
+    padding: 12px 14px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .tell.check > :is(b, span) {
+    align-self: center;
+    margin-right: 8px;
+  }
+
+  .tell.check > b {
+    font-size: 19px;
+  }
+
+  .tell.check label {
+    display: grid;
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .tell.check input[type="number"] {
+    width: 104px;
+  }
+
+  .tell .main {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
   .quick {
     display: flex;
     flex-wrap: wrap;

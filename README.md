@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map and the phone screens. Typing what happened in your own words is not built yet.
+> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map, the phone screens and typed messages.
 
 ## Roads
 
@@ -78,6 +78,7 @@ drops out reconnects and is up to date from the first message.
 |---|---|
 | `POST /days` | Makes a day and returns its id |
 | `GET /days/{id}/live` | A `WebSocket`: the day after every change, and commands back |
+| `POST /days/{id}/read` | Reads a typed message into a form. Changes nothing |
 | `GET /legs?pairs=0-5,5-12` | The roads that drives between two places follow |
 
 A web page on another address must be listed in `WEB_ORIGINS` to create a day.
@@ -107,6 +108,49 @@ The map is drawn by MapLibre from one file in the repository, so it needs no map
 service or key. `npm run map` in `web` rebuilds it from OpenStreetMap, under the
 [Open Database Licence](https://www.openstreetmap.org/copyright). It only draws:
 driving times come from the main-road network above.
+
+## Typed messages
+
+Type "Owen is out until 2pm" and a language model fills in a small form: what
+happened, who, how late, until when. That is all it does. It never plans, and
+nothing is reported until a person confirms the form.
+
+- Code checks each field against the message. A name that is not in the text, or a
+  number that does not match its digits, is left blank for the person to fill in.
+  Amounts in words ("half an hour") are taken from the model and shown.
+- A question, two events at once or a time that has passed gets a reason, not a
+  form.
+- If the first model fails, the second is asked. If neither answers, the buttons
+  do the same job.
+
+It needs a key from [Groq](https://console.groq.com/keys),
+[Google AI Studio](https://aistudio.google.com/apikey) or both. Copy
+`.env.example` to `.env` and fill it in. Everything else works without one. What is
+typed in the box, with the engineers' first names, is sent to that provider.
+
+[`messages.tsv`](crates/server/data/messages.tsv) holds 60 messages, labelled
+before any model was tried: 30 complete, 10 with something left out and 20 that
+must be refused. One run of each model on 30 December 2026, free plans:
+
+| | Groq, `gpt-oss-120b` | Gemini, `gemini-3.5-flash-lite` |
+|---|---|---|
+| Exactly right | 55 | 37 |
+| Refused, or left blank, more than needed | 5 | 3 |
+| Wrong | 0 | 1 |
+| No answer | 0 | 19 |
+| Typical time to answer | 0.5 s | 4.8 s |
+
+Gemini was often overloaded or too slow during its run, so it is the spare. Its one
+wrong answer was a form, with the time left blank, for a time that had already
+passed. Groq's misses include a misspelt name and "he's sick today", which names
+nobody. With 60 messages these are a first check, not an error rate.
+
+To repeat it, in seven minutes or more to stay inside a free plan:
+
+```bash
+set -a; . ./.env; set +a
+cargo run -p detour-server --example read -- groq
+```
 
 ## Benchmarks
 

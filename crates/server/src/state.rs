@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::sample::{Customer, Sample};
 
 /// Nothing is planned or reported after this.
-const DAY_ENDS: Time = at(18, 0);
+pub(crate) const DAY_ENDS: Time = at(18, 0);
 /// Urgent calls are numbered from here, well clear of the morning's jobs.
 const FIRST_URGENT: JobId = 101;
 const CALLERS: [&str; 5] = ["Aldous", "Benitez", "Chowdhury", "Dempsey", "Ekholm"];
@@ -136,7 +136,7 @@ fn same_visit(a: Option<&Stop>, b: Option<&Stop>) -> bool {
     a.map(|s| (s.engineer, s.start)) == b.map(|s| (s.engineer, s.start))
 }
 
-fn clock(time: Time) -> String {
+pub(crate) fn clock(time: Time) -> String {
     format!("{:02}:{:02}", time / 3600, time / 60 % 60)
 }
 

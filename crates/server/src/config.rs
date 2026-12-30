@@ -4,12 +4,16 @@ use std::net::SocketAddr;
 
 use anyhow::{Context, Result};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use crate::models::{Provider, providers};
+
+#[derive(Debug, Clone)]
 pub struct Config {
     pub database_url: String,
     pub bind_addr: SocketAddr,
     /// Web pages on other addresses that may read what the API answers.
     pub web_origins: Vec<String>,
+    /// Who can read typed messages. Empty turns that off and nothing else.
+    pub providers: Vec<Provider>,
 }
 
 /// Where the web app runs during development.
@@ -32,6 +36,7 @@ impl Config {
             database_url,
             bind_addr,
             web_origins,
+            providers: providers(var),
         })
     }
 }
@@ -53,6 +58,21 @@ mod tests {
             .expect("valid settings");
 
         assert_eq!(config.bind_addr.to_string(), "0.0.0.0:8200");
+    }
+
+    #[test]
+    fn an_empty_key_is_no_key_and_a_real_one_is_never_printed() {
+        let config = Config::read(|name| match name {
+            "DATABASE_URL" => Some("postgres://x".into()),
+            "GROQ_API_KEY" => Some(String::new()),
+            "GEMINI_API_KEY" => Some("hush".into()),
+            _ => None,
+        })
+        .expect("valid settings");
+
+        assert_eq!(config.providers.len(), 1);
+        assert_eq!(config.providers[0].name, "gemini");
+        assert!(!format!("{:?}", config.providers).contains("hush"));
     }
 
     #[test]

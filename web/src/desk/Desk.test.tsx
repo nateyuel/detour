@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Day } from "@/live/protocol";
 
@@ -119,5 +119,84 @@ describe("the dispatch desk", () => {
 
     expect(row()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: /^Keeping/ })).toBeInTheDocument();
+  });
+});
+
+describe("a typed message", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Type a message that the server answers with this. */
+  async function type(status: number, body: object) {
+    const fetched = vi.fn(async () => Response.json(body, { status }));
+    vi.stubGlobal("fetch", fetched);
+    const send = board(quiet);
+    const box = screen.getByLabelText("What happened?");
+    fireEvent.change(box, { target: { value: "Owen is out until 2pm" } });
+    press("Read it");
+    await vi.waitFor(() => expect(screen.queryByText("Reading")).toBeNull());
+    expect(fetched).toHaveBeenCalledWith(
+      expect.stringMatching(/\/days\/.+\/read$/),
+      expect.objectContaining({ body: "Owen is out until 2pm" }),
+    );
+    return send;
+  }
+
+  const form = { event: "van_off", engineer: 2, minutes: null, until: 50400, missing: [] };
+
+  it("becomes a form, and nothing happens until it is confirmed", async () => {
+    const send = await type(200, form);
+
+    expect(screen.getByLabelText("Engineer")).toHaveDisplayValue("Owen");
+    expect(screen.getByLabelText("Time")).toHaveValue("14:00");
+    expect(send).not.toHaveBeenCalled();
+    press("Find repairs");
+
+    expect(send).toHaveBeenCalledWith({ type: "van_off", engineer: 2, until: 50400 });
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
+  });
+
+  it("asks for what was left out before it can be sent", async () => {
+    const late = { ...form, event: "running_late", until: null, missing: ["minutes"] };
+    const send = await type(200, late);
+    const blank = screen.getByLabelText("Minutes late");
+
+    expect(document.activeElement).toBe(blank);
+    press("Find repairs");
+    expect(send).not.toHaveBeenCalled();
+
+    fireEvent.change(blank, { target: { value: "25" } });
+    press("Find repairs");
+    expect(send).toHaveBeenCalledWith({ type: "running_late", engineer: 2, minutes: 25 });
+  });
+
+  it("never turns a missing return into the whole day", async () => {
+    const send = await type(200, { ...form, until: null, missing: ["until"] });
+
+    expect(screen.getByLabelText("Back today")).toHaveValue("");
+    press("Find repairs");
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says why it cannot be used, and keeps the words", async () => {
+    await type(422, { reason: "10:00 has already passed. It is 11:04 now." });
+
+    expect(screen.getByText(/has already passed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("What happened?")).toHaveValue("Owen is out until 2pm");
+  });
+
+  it("leaves the focus alone when the person has moved on", async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal("fetch", () => new Promise<Response>((done) => (answer = done)));
+    board(quiet);
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "Owen" } });
+    press("Read it");
+    const elsewhere = screen.getByRole("button", { name: "Run clock" });
+    elsewhere.focus();
+
+    answer(Response.json(form));
+    await screen.findByRole("form", { name: "Check what was read" });
+
+    expect(document.activeElement).toBe(elsewhere);
   });
 });

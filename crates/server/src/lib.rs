@@ -2,7 +2,9 @@
 
 pub mod config;
 pub mod health;
+pub mod intake;
 pub mod live;
+pub mod models;
 pub mod rooms;
 pub mod sample;
 pub mod state;
@@ -18,6 +20,7 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
+use models::Models;
 use rooms::Rooms;
 use sqlx::PgPool;
 
@@ -25,6 +28,13 @@ use sqlx::PgPool;
 struct Shared {
     pool: PgPool,
     rooms: Rooms,
+    models: Models,
+}
+
+impl FromRef<Shared> for Models {
+    fn from_ref(shared: &Shared) -> Self {
+        shared.models.clone()
+    }
 }
 
 impl FromRef<Shared> for PgPool {
@@ -42,21 +52,27 @@ impl FromRef<Shared> for Rooms {
 /// All the routes, with the database they use.
 pub fn app(pool: PgPool) -> Router {
     let web = config::origins(config::LOCAL_WEB);
-    routes(pool.clone(), Rooms::new(pool), web)
+    routes(pool.clone(), Rooms::new(pool), Models::new(Vec::new()), web)
 }
 
 /// The same, with rooms the caller also holds.
-pub fn routes(pool: PgPool, rooms: Rooms, web_origins: Vec<String>) -> Router {
+pub fn routes(pool: PgPool, rooms: Rooms, models: Models, web_origins: Vec<String>) -> Router {
     let web_origins: Arc<[String]> = web_origins.into();
     let web = middleware::from_fn_with_state(web_origins, allow_web);
     let create = post(live::create).layer(web.clone());
+    let read = post(live::read).layer(web.clone());
     let legs = get(live::legs).layer(web);
     Router::new()
         .route("/health", get(health::health))
         .route("/days", create)
         .route("/legs", legs)
+        .route("/days/{id}/read", read)
         .route("/days/{id}/live", get(live::live))
-        .with_state(Shared { pool, rooms })
+        .with_state(Shared {
+            pool,
+            rooms,
+            models,
+        })
 }
 
 /// Let the web app read the answer when it is served from another address. Making

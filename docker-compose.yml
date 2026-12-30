@@ -20,6 +20,11 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://detour:detour@db:5432/detour
+      # From .env. Without them everything works except typed messages.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
     ports:
       - "127.0.0.1:8200:8200"
     depends_on:
