@@ -90,6 +90,13 @@ export function offRoad(day: Day, engineer: number): { until: number | null } | 
   return { until };
 }
 
+/** What customers have answered, changed times first to last. */
+export const answers = (day: Day): [string, string][] =>
+  Object.entries(day.replies).map(([id, answer]) => [
+    id,
+    answer === "works" ? "confirmed" : "asks for another time",
+  ]);
+
 export function headline(day: Day): string {
   if (day.proposal) {
     return `${day.proposal.causes.join(", ")}. This repair is a proposal, nobody has been told.`;

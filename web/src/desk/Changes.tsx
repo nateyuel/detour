@@ -1,6 +1,6 @@
 import type { Day, Stop } from "@/live/protocol";
 
-import { calls, facts, type Shown } from "./model";
+import { answers, calls, facts, type Shown } from "./model";
 import { clock, list, message, plural, promise, why } from "./words";
 
 type Props = {
@@ -46,7 +46,18 @@ export function Changes({ day, plan, job, disabled, onJob, onKeep }: Props) {
             <span>outside the promised time</span>
           </div>
         </div>
-        <p className="why">Pick a job on the timeline, or report what happened.</p>
+        <p className="why">Pick a job on the timeline or the map, or report what happened.</p>
+        {answers(day).length ? (
+          <ul className="replies" aria-label="Replies from customers">
+            {answers(day).map(([id, answer]) => (
+              <li key={id}>
+                <button onClick={() => onJob(id)}>
+                  {day.jobs[id].name} {answer}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {missed}
       </div>
     );
@@ -117,6 +128,13 @@ function Row({ day, plan, id, stop, open, disabled, onJob, onKeep }: RowProps) {
           {clock(stop.start)} {day.team[stop.engineer].name}
         </span>
       </p>
+      {!plan.option && day.replies[id] ? (
+        <p className="move">
+          <span className="mark">
+            {day.replies[id] === "works" ? "Customer confirmed" : "Asks for another time"}
+          </span>
+        </p>
+      ) : null}
       <p className="why">
         {moved && plan.option
           ? why(day, stop, plan.option.reasons[id] ?? [], id)

@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use detour_engine::{Day, Disruption, Job, JobId, Plan, Reason, Search, Stop, Time, at};
+use detour_engine::{Cause, Day, Disruption, Job, JobId, Plan, Reason, Search, Stop, Time, at};
 use serde::{Deserialize, Serialize};
 
 use crate::sample::{Customer, Sample};
@@ -50,6 +50,18 @@ pub enum Command {
     Advance {
         minutes: u32,
     },
+    /// A customer answers the message about their new time.
+    Reply {
+        job: JobId,
+        answer: Answer,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    Works,
+    AnotherTime,
 }
 
 /// A repair waiting for someone to say yes. Nobody has been told anything.
@@ -72,11 +84,26 @@ impl Proposal {
     }
 }
 
+/// A drive that a repair cut short. The plan forgets it, but the van is still
+/// somewhere along that road.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Halt {
+    /// Sites, as in the travel table.
+    from: usize,
+    to: usize,
+    /// Seconds driven, out of `drive`.
+    driven: Time,
+    drive: Time,
+    at: Time,
+}
+
 /// The day as it was before a repair was applied.
 #[derive(Debug, Clone)]
 struct Before {
     day: Day,
     told: BTreeMap<JobId, Option<Stop>>,
+    replies: BTreeMap<JobId, Answer>,
+    halted: BTreeMap<usize, Halt>,
     applied_at: Time,
 }
 
@@ -90,6 +117,10 @@ pub struct State {
     told: BTreeMap<JobId, Option<Stop>>,
     history: Vec<Before>,
     proposal: Option<Proposal>,
+    /// What customers have answered about the time they have now.
+    replies: BTreeMap<JobId, Answer>,
+    /// Vans that stopped between two places, by engineer.
+    halted: BTreeMap<usize, Halt>,
 }
 
 fn ensure(condition: bool, otherwise: &str) -> Result<(), String> {
@@ -98,6 +129,11 @@ fn ensure(condition: bool, otherwise: &str) -> Result<(), String> {
     } else {
         Err(otherwise.to_string())
     }
+}
+
+/// Whether a customer would see no difference between two visits.
+fn same_visit(a: Option<&Stop>, b: Option<&Stop>) -> bool {
+    a.map(|s| (s.engineer, s.start)) == b.map(|s| (s.engineer, s.start))
 }
 
 fn clock(time: Time) -> String {
@@ -114,6 +150,8 @@ impl State {
             told: BTreeMap::new(),
             history: Vec::new(),
             proposal: None,
+            replies: BTreeMap::new(),
+            halted: BTreeMap::new(),
         }
     }
 
@@ -141,6 +179,7 @@ impl State {
             }
             Command::Undo => self.undo()?,
             Command::Advance { minutes } => self.advance(minutes)?,
+            Command::Reply { job, answer } => self.reply(job, answer)?,
         }
         self.version += 1;
         Ok(())
@@ -311,13 +350,71 @@ impl State {
         self.history.push(Before {
             day: self.live.clone(),
             told: self.told.clone(),
+            replies: self.replies.clone(),
+            halted: self.halted.clone(),
             applied_at: self.live.now(),
         });
         for id in plan.told.iter().chain(&plan.missed) {
             self.told.insert(*id, self.live.stops().get(id).copied());
         }
+        // An answer stands only while the time it was about does.
+        let (old, new) = (self.live.stops(), day.stops());
+        self.replies
+            .retain(|id, _| same_visit(old.get(id), new.get(id)));
+        self.halted = (0..day.team().len())
+            .filter_map(|engineer| Some((engineer, self.halt(engineer, &day)?)))
+            .collect();
         self.live = day;
         self.proposal = None;
+        Ok(())
+    }
+
+    /// Where an engineer's drive ends early if `next` replaces the live plan.
+    fn halt(&self, engineer: usize, next: &Day) -> Option<Halt> {
+        let now = self.live.now();
+        let broke = next.away(engineer).iter().filter(|a| {
+            a.cause == Cause::VanOff && a.since <= now && a.until.is_none_or(|until| until > now)
+        });
+        let at = broke.map(|a| a.since).min().unwrap_or(now);
+        let stops = self.live.stops();
+        let route = &self.live.routes()[engineer];
+        let latest = route.iter().rposition(|id| stops[id].depart <= at);
+        let old = self.halted.get(&engineer).copied();
+        // Still where an earlier repair left it.
+        if old.is_some_and(|h| latest.is_none_or(|i| stops[&route[i]].depart < h.at)) {
+            return old;
+        }
+        let index = latest?;
+        let stop = stops[&route[index]];
+        if stop.end <= at || next.stops().get(&route[index]) == Some(&stop) {
+            return None;
+        }
+        let site = |id: &JobId| self.live.jobs()[id].site;
+        Some(Halt {
+            from: index.checked_sub(1).map_or(0, |i| site(&route[i])),
+            to: site(&route[index]),
+            driven: (at - stop.depart).min(stop.drive),
+            drive: stop.drive,
+            at,
+        })
+    }
+
+    fn reply(&mut self, job: JobId, answer: Answer) -> Result<(), String> {
+        ensure(
+            self.told.contains_key(&job),
+            "There is no change to answer.",
+        )?;
+        let stop = self.live.stops().get(&job);
+        let stop = stop.ok_or("That visit is no longer on today's plan.")?;
+        ensure(
+            stop.depart >= self.live.now(),
+            "That visit is already under way.",
+        )?;
+        ensure(
+            self.replies.get(&job) != Some(&answer),
+            "That answer is already in.",
+        )?;
+        self.replies.insert(job, answer);
         Ok(())
     }
 
@@ -348,6 +445,16 @@ impl State {
         )?;
         let day = self.undone()?;
         if let Some(before) = self.history.pop() {
+            let (old, new) = (self.live.stops(), day.stops());
+            let mut replies = before.replies;
+            for (id, &answer) in &self.replies {
+                if same_visit(old.get(id), new.get(id)) {
+                    replies.insert(*id, answer);
+                }
+            }
+            replies.retain(|id, _| before.told.contains_key(id));
+            self.replies = replies;
+            self.halted = before.halted;
             self.live = day;
             self.told = before.told;
         }
@@ -421,6 +528,8 @@ impl State {
             routes: self.live.routes().to_vec(),
             stops: self.live.stops().clone(),
             told: self.told.clone(),
+            replies: self.replies.clone(),
+            halted: self.halted.clone(),
             can_undo: self.proposal.is_none() && self.undone().is_ok(),
             proposal: self.proposal.as_ref().map(|p| ProposalView {
                 id: p.id,
@@ -453,6 +562,8 @@ pub struct View {
     pub routes: Vec<Vec<JobId>>,
     pub stops: BTreeMap<JobId, Stop>,
     pub told: BTreeMap<JobId, Option<Stop>>,
+    pub replies: BTreeMap<JobId, Answer>,
+    pub halted: BTreeMap<usize, Halt>,
     pub can_undo: bool,
     pub proposal: Option<ProposalView>,
 }
@@ -472,6 +583,8 @@ pub struct VisitView {
     pub to: Time,
     pub duration: Time,
     pub heat_pump: bool,
+    /// Where the visit is on the road network. The depot is 0.
+    pub site: usize,
 }
 
 impl VisitView {
@@ -482,6 +595,7 @@ impl VisitView {
             to: job.to,
             duration: job.duration,
             heat_pump: job.heat_pump,
+            site: job.site,
         }
     }
 }

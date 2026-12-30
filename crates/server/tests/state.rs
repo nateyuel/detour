@@ -4,7 +4,7 @@ use std::sync::{Arc, LazyLock};
 
 use detour_server::{
     sample::Sample,
-    state::{Command, State},
+    state::{Answer, Command, State},
 };
 use serde_json::Value;
 
@@ -201,4 +201,91 @@ fn impossible_requests_are_refused_without_changing_anything() {
         refused(&mut state, command);
     }
     assert_eq!(state.version(), 0);
+}
+
+#[test]
+fn a_customer_answers_the_change_and_the_answer_goes_with_the_time() {
+    let mut state = day();
+    let engineer = busy(&state);
+    run(&mut state, breakdown(engineer));
+    let id = proposal(&state);
+    run(
+        &mut state,
+        Command::Apply {
+            proposal: id,
+            option: 0,
+        },
+    );
+    let job = *state.view().told.keys().next().expect("someone was told");
+    let works = Command::Reply {
+        job,
+        answer: Answer::Works,
+    };
+
+    run(&mut state, works);
+    assert_eq!(state.view().replies[&job], Answer::Works);
+    refused(&mut state, works);
+
+    run(&mut state, Command::Undo);
+    assert!(state.view().replies.is_empty(), "that time is gone");
+    refused(&mut state, works);
+}
+
+#[test]
+fn every_drive_of_the_day_has_a_road_to_follow() {
+    let view = day().view();
+    let pairs: Vec<(usize, usize)> = view
+        .routes
+        .iter()
+        .flat_map(|route| {
+            let sites = std::iter::once(0).chain(route.iter().map(|id| view.jobs[id].site));
+            let sites: Vec<usize> = sites.collect();
+            sites.windows(2).map(|p| (p[0], p[1])).collect::<Vec<_>>()
+        })
+        .collect();
+
+    let shapes = SAMPLE.shapes(&pairs).expect("known sites");
+
+    assert_eq!(shapes.len(), 46);
+    for shape in shapes {
+        assert!(!shape.is_empty());
+        for [lon, lat] in shape {
+            assert!((-2.66..=-2.53).contains(&lon) && (51.42..=51.50).contains(&lat));
+        }
+    }
+    assert!(SAMPLE.shapes(&[(0, 999)]).is_none());
+}
+
+#[test]
+fn a_repair_remembers_where_it_cut_a_drive_short() {
+    let mut state = day();
+    // Move on until some van is between two visits.
+    let engineer = loop {
+        let view = state.view();
+        let driving = view
+            .stops
+            .values()
+            .find(|s| s.depart < view.now && view.now < s.start);
+        if let Some(stop) = driving {
+            break stop.engineer;
+        }
+        run(&mut state, Command::Advance { minutes: 1 });
+    };
+    assert_eq!(view(&state)["halted"], serde_json::json!({}));
+    run(&mut state, breakdown(engineer));
+    let id = proposal(&state);
+    run(
+        &mut state,
+        Command::Apply {
+            proposal: id,
+            option: 0,
+        },
+    );
+
+    let halt = &view(&state)["halted"][engineer.to_string()];
+    let (driven, drive) = (halt["driven"].as_u64(), halt["drive"].as_u64());
+    assert!(driven > Some(0) && driven < drive, "{halt}");
+
+    run(&mut state, Command::Undo);
+    assert_eq!(view(&state)["halted"], serde_json::json!({}));
 }

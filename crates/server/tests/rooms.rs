@@ -294,3 +294,24 @@ async fn only_the_web_app_may_read_a_new_day_from_another_address() {
     assert_eq!(ours.headers()[allowed], "http://localhost:3200");
     assert!(!other.headers().contains_key(allowed));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn road_shapes_are_given_for_known_sites_only() {
+    use tower::ServiceExt;
+    let router = app(database());
+    let ask = |pairs: &str| {
+        let request =
+            Request::get(format!("/legs?pairs={pairs}")).header("origin", "http://localhost:3200");
+        router
+            .clone()
+            .oneshot(request.body(Body::empty()).expect("a request"))
+    };
+
+    let good = ask("0-1,1-2").await.expect("an answer");
+    assert_eq!(good.status(), 200);
+    assert!(good.headers().contains_key("access-control-allow-origin"));
+    let too_many = vec!["0-1"; 201].join(",");
+    for bad in ["0-999", "1", "a-b", "", too_many.as_str()] {
+        assert_eq!(ask(bad).await.expect("an answer").status(), 400, "{bad}");
+    }
+}

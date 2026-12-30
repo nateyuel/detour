@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { apiUrl } from "@/live/api";
 import { connect, createDay, liveUrl, type Status } from "@/live/connection";
 import type { Command, Day } from "@/live/protocol";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8200";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // One request per page, even when React runs an effect twice.
@@ -17,7 +17,9 @@ async function dayId(api: string): Promise<string> {
   if (asked && ID.test(asked)) return asked;
   making ??= createDay(api).finally(() => (making = null));
   const id = await making;
-  window.history.replaceState(null, "", `?day=${id}`);
+  const url = new URL(window.location.href);
+  url.searchParams.set("day", id);
+  window.history.replaceState(null, "", url);
   return id;
 }
 
@@ -33,8 +35,7 @@ export function useDay() {
 
   useEffect(() => {
     let left = false;
-    // The API may be a path on the same address, as behind a proxy.
-    const api = new URL(API, window.location.href).toString().replace(/\/$/, "");
+    const api = apiUrl();
     dayId(api).then(
       (id) => {
         if (left) return;

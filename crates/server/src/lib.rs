@@ -48,10 +48,13 @@ pub fn app(pool: PgPool) -> Router {
 /// The same, with rooms the caller also holds.
 pub fn routes(pool: PgPool, rooms: Rooms, web_origins: Vec<String>) -> Router {
     let web_origins: Arc<[String]> = web_origins.into();
-    let create = post(live::create).layer(middleware::from_fn_with_state(web_origins, allow_web));
+    let web = middleware::from_fn_with_state(web_origins, allow_web);
+    let create = post(live::create).layer(web.clone());
+    let legs = get(live::legs).layer(web);
     Router::new()
         .route("/health", get(health::health))
         .route("/days", create)
+        .route("/legs", legs)
         .route("/days/{id}/live", get(live::live))
         .with_state(Shared { pool, rooms })
 }

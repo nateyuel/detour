@@ -55,6 +55,8 @@ jobs:
       - run: docker compose up --build --wait --wait-timeout 300
       - run: curl --fail http://localhost:8200/health
       - run: curl --fail --output /dev/null http://localhost:3200
+      - run: curl --fail --output /dev/null http://localhost:3200/map/city.json
+      - run: curl --fail --output /dev/null http://localhost:3200/map/maplibre/maplibre-gl-worker.mjs
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc

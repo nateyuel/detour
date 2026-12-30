@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Command, Day } from "@/live/protocol";
+import { Road } from "@/road/Road";
 
 import { Changes } from "./Changes";
+import { DeskMap } from "./DeskMap";
 import { calls, headline, offRoad, shown, LAST } from "./model";
 import { Timeline } from "./Timeline";
 import { useDay } from "./useDay";
@@ -14,6 +16,7 @@ import { clock, plural } from "./words";
 /** While running, the clock moves this far this often. */
 const TICK = { minutes: 5, every: 1000 };
 const LATE_BY = 45;
+type View = "desk" | "road";
 /** Opened with a full page load, which drops everything about the ended day. */
 const NEW_DAY = "/";
 
@@ -53,6 +56,9 @@ export function Board({ day, status, refusal, busy, send }: Props) {
   const [chosen, setChosen] = useState({ proposal: 0, option: 0 });
   const [running, setRunning] = useState(false);
   const [waits, setWaits] = useState(false);
+  const [view, setView] = useState<View>(() =>
+    new URLSearchParams(window.location.search).get("view") === "road" ? "road" : "desk",
+  );
 
   const proposal = day.proposal;
   const choice = proposal && chosen.proposal === proposal.id ? chosen.option : 0;
@@ -104,6 +110,15 @@ export function Board({ day, status, refusal, busy, send }: Props) {
     if (next && next in plan.stops) setEngineer(plan.stops[next].engineer);
   }
 
+  /** The view is kept in the address, so that one can be opened in its own window. */
+  function show(next: View) {
+    const url = new URL(window.location.href);
+    if (next === "desk") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.replaceState(null, "", url);
+    setView(next);
+  }
+
   function run() {
     if (proposal) setWaits(true);
     else setRunning(!ticking);
@@ -126,6 +141,14 @@ export function Board({ day, status, refusal, busy, send }: Props) {
     <>
       <header className={`bar${proposal ? " open" : ""}`}>
         <h1>Detour</h1>
+        <nav aria-label="Views">
+          <button aria-pressed={view === "desk"} onClick={() => show("desk")}>
+            Dispatch desk
+          </button>
+          <button aria-pressed={view === "road"} onClick={() => show("road")}>
+            On the road
+          </button>
+        </nav>
         <p className="state" role="status">
           {headline(day)}
         </p>
@@ -163,6 +186,25 @@ export function Board({ day, status, refusal, busy, send }: Props) {
         </div>
       </header>
 
+      {view === "road" ? (
+        <main className="road">
+          {warning ? (
+            <p className="warning" role="alert">
+              {warning} {status === "gone" ? <a href={NEW_DAY}>Start a new day</a> : null}
+            </p>
+          ) : null}
+          <Road
+            day={day}
+            engineer={engineer}
+            job={job}
+            disabled={disabled}
+            onEngineer={setEngineer}
+            onJob={pick}
+            // An answer changes no plan, so the clock can run on.
+            send={(command) => (command.type === "reply" ? send(command) : ask(command))}
+          />
+        </main>
+      ) : (
       <main className="desk">
         <section className="left" aria-label="Timeline">
           <div className="quick">
@@ -215,7 +257,8 @@ export function Board({ day, status, refusal, busy, send }: Props) {
             }}
           />
         </section>
-        <aside className="right" aria-label="Changes">
+        <aside className="right" aria-label="Map and changes">
+          <DeskMap day={day} plan={plan} engineer={engineer} job={job} onJob={pick} />
           <Changes
             day={day}
             plan={plan}
@@ -229,6 +272,7 @@ export function Board({ day, status, refusal, busy, send }: Props) {
           />
         </aside>
       </main>
+      )}
 
       <footer>
         Harbour Heating and its customers are made up. Streets and driving times come from{" "}

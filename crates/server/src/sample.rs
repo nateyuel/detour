@@ -2,11 +2,11 @@
 //! Bristol. Building it once takes the road network and a morning's planning, so
 //! each new day is a copy.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use anyhow::Result;
 use detour_engine::{Day, Engineer, Job, JobId, Search, Travel, at};
-use detour_roads::{Network, Position};
+use detour_roads::{Junction, Network, Position};
 use serde::{Deserialize, Serialize};
 
 const DATA: &str = include_str!("../data/sample-day.json");
@@ -33,6 +33,9 @@ pub struct Spare {
 
 #[derive(Debug)]
 pub struct Sample {
+    roads: Arc<Network>,
+    /// The junction of each site, by its number in the travel table.
+    junctions: Vec<Junction>,
     pub depot: Position,
     pub day: Day,
     pub customers: BTreeMap<JobId, Customer>,
@@ -73,6 +76,21 @@ struct Address {
 }
 
 impl Sample {
+    /// The lines to draw for drives between pairs of sites, each point as
+    /// longitude then latitude. `None` if a site does not exist.
+    #[must_use]
+    pub fn shapes(&self, pairs: &[(usize, usize)]) -> Option<Vec<Vec<[f64; 2]>>> {
+        let mut router = self.roads.router();
+        pairs
+            .iter()
+            .map(|&(from, to)| {
+                let (from, to) = (self.junctions.get(from)?, self.junctions.get(to)?);
+                let shape = router.route(*from, *to).shape;
+                Some(shape.iter().map(|p| [p.lon, p.lat]).collect())
+            })
+            .collect()
+    }
+
     /// Build the day from the data in the binary.
     ///
     /// # Errors
@@ -137,6 +155,8 @@ impl Sample {
         day.apply(&morning);
         day.advance(OPENS_AT);
         Ok(Self {
+            roads: Arc::new(network),
+            junctions,
             depot: file.depot,
             day,
             customers,

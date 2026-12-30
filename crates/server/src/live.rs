@@ -6,13 +6,14 @@ use std::time::Duration;
 use axum::{
     Json,
     extract::{
-        Path, State,
+        Path, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use tokio::time::{Instant, interval_at};
 use uuid::Uuid;
 
@@ -23,6 +24,8 @@ use crate::{
 
 /// Commands are tiny. Anything longer is not one.
 const LONGEST_MESSAGE: usize = 1024;
+/// More drives than one screen draws at once.
+const MOST_LEGS: usize = 200;
 /// Keeps proxies from closing a quiet connection, and notices dead ones.
 const PING: Duration = Duration::from_secs(30);
 
@@ -48,6 +51,39 @@ pub async fn create(State(rooms): State<Rooms>) -> Response {
         Ok(id) => (StatusCode::CREATED, Json(Created { id })).into_response(),
         Err(error) => unavailable(&error),
     }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Legs {
+    /// Pairs of sites, such as `0-5,5-12`.
+    pairs: String,
+}
+
+/// `GET /legs?pairs=0-5,5-12`: the roads each drive follows.
+pub async fn legs(State(rooms): State<Rooms>, Query(asked): Query<Legs>) -> Response {
+    let sample = match rooms.sample().await {
+        Ok(sample) => sample,
+        Err(error) => return unavailable(&error),
+    };
+    let names: Vec<&str> = asked.pairs.split(',').collect();
+    let pairs: Option<Vec<(usize, usize)>> = names
+        .iter()
+        .take(MOST_LEGS + 1)
+        .map(|name| {
+            let (from, to) = name.split_once('-')?;
+            Some((from.parse().ok()?, to.parse().ok()?))
+        })
+        .collect();
+    let shapes = pairs
+        .filter(|pairs| pairs.len() <= MOST_LEGS)
+        .and_then(|pairs| sample.shapes(&pairs));
+    let Some(shapes) = shapes else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let by_name: BTreeMap<&str, _> = names.into_iter().zip(shapes).collect();
+    // The roads never change while the server runs.
+    let keep = [(header::CACHE_CONTROL, "public, max-age=3600")];
+    (keep, Json(by_name)).into_response()
 }
 
 /// `GET /days/{id}/live`

@@ -6,6 +6,12 @@
   --block: light-dark(#121412, #e9ece4);
   --on-block: light-dark(#ffffff, #141614);
   --done: light-dark(#c3c8bf, #40463f);
+  --land: light-dark(#f4f5f1, #191c19);
+  --park: light-dark(#dfe6d8, #20271f);
+  --water: light-dark(#c3d3da, #24333b);
+  --road: light-dark(#ffffff, #2f352f);
+  --road-main: light-dark(#ffffff, #414841);
+  --road-case: light-dark(#d5d9d0, #191c19);
   --focus: light-dark(#2445e8, #8fa2ff);
 }
 
@@ -14,7 +20,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  :where(.bar, .desk, .notice) button {
+  :where(.bar, .desk, .notice, .road) button {
     min-height: 44px;
     padding: 8px 14px;
     background: var(--paper);
@@ -25,13 +31,13 @@
     cursor: pointer;
   }
 
-  :where(.bar, .desk) button:hover:not(:disabled),
-  :where(.bar, .desk) button[aria-pressed="true"] {
+  :where(.bar, .desk, .road) button:hover:not(:disabled),
+  :where(.bar, .desk, .road) button[aria-pressed="true"] {
     background: var(--ink);
     color: var(--paper);
   }
 
-  :where(.bar, .desk) button:disabled {
+  :where(.bar, .desk, .road) button:disabled {
     opacity: 0.45;
     cursor: default;
   }
@@ -389,6 +395,217 @@
     min-width: 0;
   }
 
+  .bar nav {
+    display: flex;
+  }
+
+  .bar nav button + button {
+    border-left: 0;
+  }
+
+  .mapbox {
+    position: relative;
+    height: 44%;
+    min-height: 300px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  .map,
+  .map > div {
+    width: 100%;
+    height: 100%;
+    background: var(--land);
+  }
+
+  .map {
+    position: relative;
+  }
+
+  .map > p {
+    position: absolute;
+    inset: 40% 16px auto;
+    text-align: center;
+  }
+
+  .van {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--paper);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .van.off {
+    background: var(--problem);
+  }
+
+  .legend {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 5px 10px;
+    background: var(--paper);
+    border: solid var(--ink);
+    border-width: 1.5px 1.5px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .legend i {
+    display: inline-block;
+    width: 18px;
+    height: 4px;
+    margin-right: 7px;
+    vertical-align: middle;
+    background: var(--ink);
+  }
+
+  .legend i.changed {
+    height: 7px;
+    background: var(--changed);
+    border-block: 1.5px solid #121412;
+  }
+
+  .replies {
+    margin-top: 14px;
+    display: grid;
+    gap: 8px;
+  }
+
+  .replies button {
+    width: 100%;
+    text-align: left;
+  }
+
+  .road {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    gap: 34px clamp(30px, 7vw, 110px);
+    padding: 28px 18px 40px;
+    background: var(--panel);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .road > .warning {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .phonecol {
+    width: 370px;
+    max-width: 100%;
+  }
+
+  .phonehead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .phonehead h2 {
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .phonehead select {
+    min-height: 40px;
+    padding: 4px 8px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .phone {
+    display: flex;
+    flex-direction: column;
+    height: 720px;
+    overflow: hidden;
+    background: #121412;
+    border: 9px solid #121412;
+    border-radius: 38px;
+  }
+
+  .phone header {
+    padding: 22px 20px 16px;
+    background: #121412;
+    color: #fff;
+    font-size: 16px;
+  }
+
+  .phone header.vis {
+    background: var(--changed);
+    color: #121412;
+  }
+
+  .phone header b {
+    display: block;
+    margin: 4px 0;
+    font-size: 44px;
+    font-weight: 760;
+    font-stretch: 78%;
+    line-height: 1;
+  }
+
+  .phone .body,
+  .phone .foot {
+    background: var(--paper);
+  }
+
+  .phone .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 20px 14px;
+  }
+
+  .phone .body > p {
+    margin-top: 10px;
+  }
+
+  .phone .foot {
+    display: grid;
+    gap: 8px;
+    padding: 12px 20px 20px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .phone li {
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .phone li.gone {
+    color: var(--muted);
+  }
+
+  .phone li .mark {
+    margin-left: 6px;
+  }
+
+  .phone .map {
+    height: 250px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .road .phone button.big {
+    min-height: 52px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
   .slip {
     padding: 16px 18px 24px;
   }
@@ -532,6 +749,15 @@
     .right {
       overflow-y: auto;
     }
+
+    .right {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mapbox {
+      flex: none;
+    }
   }
 
   @media (max-width: 980px) {
@@ -542,6 +768,10 @@
     .left {
       border-right: 0;
       border-bottom: 1.5px solid var(--ink);
+    }
+
+    .mapbox {
+      height: 320px;
     }
   }
 

@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network, the repair engine, the live server and the dispatch desk. The map and the phone screens are not built yet.
+> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map and the phone screens. Typing what happened in your own words is not built yet.
 
 ## Roads
 
@@ -78,6 +78,7 @@ drops out reconnects and is up to date from the first message.
 |---|---|
 | `POST /days` | Makes a day and returns its id |
 | `GET /days/{id}/live` | A `WebSocket`: the day after every change, and commands back |
+| `GET /legs?pairs=0-5,5-12` | The roads that drives between two places follow |
 
 A web page on another address must be listed in `WEB_ORIGINS` to create a day.
 
@@ -95,6 +96,17 @@ the repairs, read why each customer has a new time, then apply or discard.
   messages are shown, never sent.
 - The board is one tab stop: arrow keys move between visits, Escape closes one.
 - The address holds the day, so sending the link puts a second person on it.
+
+## Map and phones
+
+Vans move along the real roads as the clock runs. "On the road" shows the same
+day on an engineer's phone and a customer's: an engineer can report running late,
+and a customer's answer appears on the desk.
+
+The map is drawn by MapLibre from one file in the repository, so it needs no map
+service or key. `npm run map` in `web` rebuilds it from OpenStreetMap, under the
+[Open Database Licence](https://www.openstreetmap.org/copyright). It only draws:
+driving times come from the main-road network above.
 
 ## Benchmarks
 

@@ -21,6 +21,8 @@ export type Visit = {
   to: number;
   duration: number;
   heat_pump: boolean;
+  /** Where it is on the road network. The depot is 0. */
+  site: number;
 };
 
 export type Away = { cause: "van_off" | "running_late"; since: number; until: number | null };
@@ -48,6 +50,11 @@ export type Option = {
   reasons: ByJob<Reason[]>;
 };
 
+/** Where a van stopped between two sites: `driven` seconds into the drive. */
+export type Halt = { from: number; to: number; driven: number; drive: number; at: number };
+
+export type Answer = "works" | "another_time";
+
 export type Day = {
   type: "state";
   version: number;
@@ -58,6 +65,9 @@ export type Day = {
   routes: number[][];
   stops: ByJob<Stop>;
   told: ByJob<Stop | null>;
+  replies: ByJob<Answer>;
+  /** Drives a repair cut short, by engineer. */
+  halted: Record<string, Halt>;
   can_undo: boolean;
   proposal: { id: number; causes: string[]; pins: number[]; options: Option[] } | null;
 };
@@ -75,4 +85,5 @@ export type Command =
   | { type: "apply"; proposal: number; option: number }
   | { type: "discard"; proposal: number }
   | { type: "undo" }
-  | { type: "advance"; minutes: number };
+  | { type: "advance"; minutes: number }
+  | { type: "reply"; job: number; answer: Answer };

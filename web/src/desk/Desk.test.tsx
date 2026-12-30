@@ -7,6 +7,10 @@ import { Board } from "./Desk";
 import onPlan from "./fixtures/on-plan.json";
 import proposal from "./fixtures/proposal.json";
 
+// The map needs WebGL, which the test page lacks. Its data is tested in src/map.
+vi.mock("@/map/MapView", () => ({ MapView: () => null }));
+vi.mock("@/map/roads", () => ({ useShapes: () => ({}) }));
+
 const quiet = onPlan as unknown as Day;
 const waiting = proposal as unknown as Day;
 
