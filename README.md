@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map, the phone screens, typed messages and the evidence page.
+**Live demo: https://detour.68-210-144-189.sslip.io**, with [what was measured](https://detour.68-210-144-189.sslip.io/evidence).
 
 ## Roads
 
