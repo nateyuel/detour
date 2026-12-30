@@ -1,4 +1,4 @@
-import type { Command, Day, Gone, Refused } from "./protocol";
+import type { Command, Day, Gone, Here, Refused } from "./protocol";
 
 export type Status = "connecting" | "live" | "lost" | "gone";
 
@@ -19,6 +19,11 @@ export type Socket = {
 
 const FIRST_WAIT = 500;
 const LONGEST_WAIT = 8000;
+/** The server speaks every 10 s. After this much silence the connection is dead, even
+ * if the browser has not noticed, as when a phone walks out of range. */
+const SILENCE = 25_000;
+/** Longer than a slow connection needs. */
+const PATIENCE = 20_000;
 
 /**
  * Watch one day, and come back by itself when the connection drops. Every message
@@ -34,37 +39,69 @@ export function connect(
   let closed = false;
   let wait = FIRST_WAIT;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let silence: ReturnType<typeof setTimeout> | undefined;
+
+  /** Let go of the socket without waiting for it: a dead one may never say goodbye. */
+  function hangUp() {
+    live = false;
+    clearTimeout(silence);
+    const old = socket;
+    socket = null;
+    if (!old) return;
+    old.onopen = old.onmessage = old.onclose = null;
+    old.close();
+  }
+
+  function lost() {
+    hangUp();
+    if (closed) return;
+    handlers.onStatus("lost");
+    clearTimeout(timer);
+    timer = setTimeout(dial, wait);
+    wait = Math.min(wait * 2, LONGEST_WAIT);
+  }
+
+  function heard() {
+    clearTimeout(silence);
+    silence = setTimeout(lost, SILENCE);
+  }
 
   function dial() {
     handlers.onStatus("connecting");
     const next = open(url);
     socket = next;
+    heard();
     next.onopen = () => {
       live = true;
       wait = FIRST_WAIT;
+      heard();
       handlers.onStatus("live");
     };
     next.onmessage = ({ data }) => {
-      const message = JSON.parse(String(data)) as Day | Refused | Gone;
+      heard();
+      const message = JSON.parse(String(data)) as Day | Refused | Gone | Here;
       if (message.type === "state") handlers.onDay(message);
       else if (message.type === "refused") handlers.onRefused(message.reason);
-      else {
+      else if (message.type === "gone") {
         // Asking again would get the same answer.
         closed = true;
-        live = false;
+        hangUp();
         handlers.onStatus("gone");
-        next.close();
       }
     };
-    next.onclose = () => {
-      live = false;
-      if (closed) return;
-      handlers.onStatus("lost");
-      timer = setTimeout(dial, wait);
-      wait = Math.min(wait * 2, LONGEST_WAIT);
-    };
+    next.onclose = lost;
   }
 
+  /** The network is back, so there is no reason to sit out the wait. */
+  function online() {
+    if (closed || socket) return;
+    clearTimeout(timer);
+    wait = FIRST_WAIT;
+    dial();
+  }
+
+  globalThis.addEventListener?.("offline", lost);
+  globalThis.addEventListener?.("online", online);
   dial();
 
   return {
@@ -76,16 +113,20 @@ export function connect(
     },
     close() {
       closed = true;
-      live = false;
       clearTimeout(timer);
-      socket?.close();
+      hangUp();
+      globalThis.removeEventListener?.("offline", lost);
+      globalThis.removeEventListener?.("online", online);
     },
   };
 }
 
 /** Make a day of one's own on the server at `api`, and return its id. */
 export async function createDay(api: string): Promise<string> {
-  const response = await fetch(`${api}/days`, { method: "POST" });
+  const response = await fetch(`${api}/days`, {
+    method: "POST",
+    signal: AbortSignal.timeout(PATIENCE),
+  });
   if (!response.ok) throw new Error(`The day could not be made (${response.status}).`);
   const { id } = (await response.json()) as { id: string };
   return id;

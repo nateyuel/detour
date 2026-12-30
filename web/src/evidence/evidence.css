@@ -1,0 +1,324 @@
+/*
+ * The Evidence page. Yellow squares are customers to call, as on the desk, and red is
+ * a wrong answer. Everything else is ink.
+ */
+@layer components {
+  .evidence {
+    --focus: light-dark(#2445e8, #8fa2ff);
+    flex: 1;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .evidence :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .evidence a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .evidence > header {
+    padding: 8px 18px;
+    background: #121412;
+    color: #fff;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  .evidence > header a {
+    --focus: #8fa2ff;
+    display: inline-block;
+    padding: 6px 0;
+    font-size: 27px;
+    font-weight: 780;
+    font-stretch: 78%;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .evidence main {
+    max-width: 860px;
+    margin-inline: auto;
+    padding: clamp(32px, 6vw, 72px) 18px 48px;
+  }
+
+  .evidence main p {
+    max-width: 66ch;
+    margin-top: 12px;
+  }
+
+  .evidence h1,
+  .evidence h2 {
+    font-weight: 760;
+    font-stretch: 80%;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .evidence h1 {
+    font-size: clamp(38px, 7vw, 64px);
+    line-height: 1;
+  }
+
+  .evidence h2 {
+    font-size: clamp(27px, 4.4vw, 38px);
+    line-height: 1.08;
+  }
+
+  .evidence h3 {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .evidence section {
+    margin-top: clamp(44px, 7vw, 76px);
+    padding-top: 18px;
+    border-top: 1.5px solid var(--ink);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 22px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .pair > div {
+    padding: 16px 18px 20px;
+  }
+
+  .pair > div + div {
+    border-left: 1.5px solid var(--ink);
+  }
+
+  .pair .big {
+    display: block;
+    font-size: clamp(64px, 12vw, 104px);
+    font-weight: 780;
+    font-stretch: 74%;
+    line-height: 0.9;
+  }
+
+  .evidence .pair p {
+    margin-top: 6px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .evidence .pips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 14px;
+  }
+
+  .evidence .pips i {
+    width: 18px;
+    height: 18px;
+    background: var(--changed);
+    border: 1.5px solid #121412;
+  }
+
+  .wide {
+    margin-top: 22px;
+    overflow-x: auto;
+  }
+
+  .evidence table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .evidence caption {
+    padding-bottom: 8px;
+    text-align: left;
+    font-weight: 700;
+  }
+
+  .evidence :is(th, td) {
+    padding: 9px 12px 9px 0;
+    border-top: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: bottom;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .evidence thead th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .evidence tbody th {
+    font-weight: 600;
+  }
+
+  .bars {
+    margin-top: 22px;
+  }
+
+  .bars > div {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    align-items: center;
+  }
+
+  .bars > div > span {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .track {
+    position: relative;
+    height: 40px;
+    border-left: 1.5px solid var(--ink);
+  }
+
+  .track i {
+    position: absolute;
+    inset: 9px auto 9px 0;
+    background: var(--ink);
+  }
+
+  .track u {
+    position: absolute;
+    inset-block: 9px;
+    width: 3px;
+    background: var(--muted);
+  }
+
+  .track s {
+    position: absolute;
+    inset-block: 0;
+    border-left: 1.5px dashed var(--ink);
+  }
+
+  .evidence .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 6px 0 0 76px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .key span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .key :is(i, u, s) {
+    height: 14px;
+  }
+
+  .key i {
+    width: 14px;
+    background: var(--ink);
+  }
+
+  .key u {
+    width: 3px;
+    background: var(--muted);
+  }
+
+  .key s {
+    border-left: 1.5px dashed var(--ink);
+  }
+
+  .run {
+    margin-top: 28px;
+  }
+
+  .squares {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 20px);
+    gap: 5px;
+    max-width: 495px;
+    margin-top: 10px;
+  }
+
+  .squares i,
+  .counts i {
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .counts i {
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
+
+  :is(.squares, .counts) .right {
+    background: var(--ink);
+  }
+
+  :is(.squares, .counts) .wrong {
+    background: var(--problem);
+    border-color: var(--problem);
+  }
+
+  :is(.squares, .counts) .no-answer {
+    border-color: var(--muted);
+    border-style: dashed;
+  }
+
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin-top: 12px;
+    font-size: 15px;
+  }
+
+  .counts li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .evidence summary {
+    width: fit-content;
+    min-height: 32px;
+    margin-top: 6px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .evidence details li {
+    padding: 7px 0;
+    border-top: 1px solid var(--rule);
+    font-size: 15px;
+  }
+
+  .limits {
+    margin-top: 26px;
+    padding: 14px 18px 18px;
+    background: var(--panel);
+  }
+
+  .evidence .limits p {
+    margin-top: 4px;
+  }
+
+  .limits pre {
+    margin-top: 14px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    background: var(--paper);
+    font-size: 13px;
+  }
+
+  .evidence > footer {
+    padding: 12px 18px;
+    border-top: 1.5px solid var(--ink);
+    color: var(--muted);
+    font-size: 13px;
+  }
+}

@@ -79,6 +79,9 @@ impl Screen {
                 continue;
             };
             let value: Value = serde_json::from_str(&text).expect("json");
+            if value["type"] == "here" {
+                continue;
+            }
             if value["type"] == "refused" {
                 return Some(value["reason"].as_str().expect("a reason").to_string());
             }
@@ -302,6 +305,7 @@ async fn road_shapes_are_given_for_known_sites_only() {
     let ask = |pairs: &str| {
         let request =
             Request::get(format!("/legs?pairs={pairs}")).header("origin", "http://localhost:3200");
+        let request = request.header("accept-encoding", "gzip");
         router
             .clone()
             .oneshot(request.body(Body::empty()).expect("a request"))
@@ -310,8 +314,28 @@ async fn road_shapes_are_given_for_known_sites_only() {
     let good = ask("0-1,1-2").await.expect("an answer");
     assert_eq!(good.status(), 200);
     assert!(good.headers().contains_key("access-control-allow-origin"));
+    assert_eq!(good.headers()["content-encoding"], "gzip");
+    // A cache must keep one copy for each of these, not hand gzip to everyone.
+    let vary: Vec<_> = good.headers().get_all("vary").iter().collect();
+    assert_eq!(vary, ["accept-encoding", "origin"]);
     let too_many = vec!["0-1"; 201].join(",");
     for bad in ["0-999", "1", "a-b", "", too_many.as_str()] {
         assert_eq!(ask(bad).await.expect("an answer").status(), 400, "{bad}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quiet_day_still_says_it_is_there() {
+    let (address, server) = serve().await;
+    let id = create(&address).await;
+    let mut screen = Screen::open(&address, &id).await;
+
+    let next = timeout(Duration::from_secs(15), screen.socket.next()).await;
+
+    let said = next.expect("in time").expect("open").expect("readable");
+    assert_eq!(
+        said.into_text().expect("text").as_str(),
+        r#"{"type":"here"}"#
+    );
+    server.abort();
 }

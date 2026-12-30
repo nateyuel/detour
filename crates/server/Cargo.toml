@@ -16,6 +16,7 @@ serde_json.workspace = true
 uuid = { version = "1", features = ["v4", "serde"] }
 sqlx.workspace = true
 tokio.workspace = true
+tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

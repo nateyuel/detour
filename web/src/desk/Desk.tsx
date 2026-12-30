@@ -144,10 +144,10 @@ export function Board({ day, status, refusal, busy, send }: Props) {
         <h1>Detour</h1>
         <nav aria-label="Views">
           <button aria-pressed={view === "desk"} onClick={() => show("desk")}>
-            Dispatch desk
+            <span className="long">Dispatch </span>desk
           </button>
           <button aria-pressed={view === "road"} onClick={() => show("road")}>
-            On the road
+            <span className="long">On the </span>road
           </button>
         </nav>
         <p className="state" role="status">
@@ -155,7 +155,7 @@ export function Board({ day, status, refusal, busy, send }: Props) {
         </p>
         <div className="acts">
           {proposal ? (
-            <>
+            <div className="decide">
               <button
                 className="apply"
                 disabled={disabled}
@@ -171,7 +171,7 @@ export function Board({ day, status, refusal, busy, send }: Props) {
               >
                 Discard
               </button>
-            </>
+            </div>
           ) : day.can_undo ? (
             <button disabled={disabled} onClick={() => ask({ type: "undo" })}>
               Undo
@@ -287,7 +287,8 @@ export function Board({ day, status, refusal, busy, send }: Props) {
       <footer>
         Harbour Heating and its customers are made up. Streets and driving times come from{" "}
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, and
-        every plan is calculated by Detour&apos;s own engine.
+        every plan is calculated by Detour&apos;s own engine.{" "}
+        <a href="/evidence">How well it does</a>
       </footer>
     </>
   );
@@ -305,7 +306,13 @@ function CopyLink() {
         })
       }
     >
-      {copied ? "Link copied" : "Copy link to this day"}
+      {copied ? (
+        "Link copied"
+      ) : (
+        <>
+          Copy link<span className="long"> to this day</span>
+        </>
+      )}
     </button>
   );
 }

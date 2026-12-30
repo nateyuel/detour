@@ -62,10 +62,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Two screens on one day, through the running stack
+      - name: Two screens on one day, and every page in Chrome
         working-directory: web
         env:
           DETOUR_API: http://localhost:8200
+          DETOUR_WEB: http://localhost:3200
         run: |
           npm ci
-          npx vitest run two-screens
+          npx vitest run e2e

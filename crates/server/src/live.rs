@@ -30,8 +30,10 @@ use crate::{
 const LONGEST_MESSAGE: usize = 1024;
 /// More drives than one screen draws at once.
 const MOST_LEGS: usize = 200;
-/// Keeps proxies from closing a quiet connection, and notices dead ones.
-const PING: Duration = Duration::from_secs(30);
+/// How often a quiet connection says it is still there. A page cannot see a
+/// `WebSocket` ping, so this is an ordinary message: a screen that stops hearing it
+/// knows that what it shows may be old.
+const BEAT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Serialize)]
 pub struct Created {
@@ -151,7 +153,7 @@ async fn gone(mut socket: WebSocket) {
 
 /// Serve one screen until it leaves.
 async fn sit(mut socket: WebSocket, mut seat: Seat) {
-    let mut ping = interval_at(Instant::now() + PING, PING);
+    let mut beat = interval_at(Instant::now() + BEAT, BEAT);
     seat.snapshots.mark_changed();
     loop {
         let out = tokio::select! {
@@ -174,7 +176,7 @@ async fn sit(mut socket: WebSocket, mut seat: Seat) {
                 let Ok(refused) = serde_json::to_string(&refused) else { return };
                 Message::text(refused)
             }
-            _ = ping.tick() => Message::Ping(Vec::new().into()),
+            _ = beat.tick() => Message::text(r#"{"type":"here"}"#),
         };
         if socket.send(out).await.is_err() {
             return;

@@ -175,7 +175,8 @@ function loadCity(): Promise<CityData> {
 }
 
 function fit(map: Map, bounds: NonNullable<Props["bounds"]>) {
-  map.fitBounds(bounds, { padding: 28, animate: false, maxZoom: 15.5 });
+  // More room at the bottom, where the legend is.
+  map.fitBounds(bounds, { padding: { top: 28, right: 28, bottom: 46, left: 28 }, animate: false, maxZoom: 15.5 });
 }
 
 export function MapView({ label, lines, dots, vans, bounds, onPick }: Props) {
@@ -300,7 +301,11 @@ export function MapView({ label, lines, dots, vans, bounds, onPick }: Props) {
   return (
     <div className="map" role="region" aria-label={label} data-ready={map ? "" : undefined}>
       <div ref={box} />
-      {failed ? <p>The map cannot be drawn in this browser. Everything else works.</p> : null}
+      {failed ? (
+        <p>The map cannot be drawn in this browser. Everything else works.</p>
+      ) : map ? null : (
+        <p>Drawing the map.</p>
+      )}
     </div>
   );
 }

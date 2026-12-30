@@ -88,4 +88,36 @@ describe("a screen's connection", () => {
     expect(handlers.onStatus).toHaveBeenLastCalledWith("gone");
     expect(sockets).toHaveLength(1);
   });
+
+  it("notices a connection that went quiet without closing", () => {
+    const { sockets, handlers, last } = setup();
+    last().onopen?.();
+    const old = last();
+
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(10_000);
+      last().onmessage?.({ data: JSON.stringify({ type: "here" }) });
+    }
+    expect(handlers.onStatus).toHaveBeenLastCalledWith("live");
+    vi.advanceTimersByTime(25_000);
+
+    expect(handlers.onStatus).toHaveBeenLastCalledWith("lost");
+    expect(old.onmessage).toBeNull();
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("comes back at once when the network does", () => {
+    const { sockets, connection, last } = setup();
+    last().onopen?.();
+
+    window.dispatchEvent(new Event("offline"));
+    expect(connection.send({ type: "undo" })).toBe(false);
+    window.dispatchEvent(new Event("online"));
+
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(20_000);
+    expect(sockets).toHaveLength(2);
+    connection.close();
+  });
 });

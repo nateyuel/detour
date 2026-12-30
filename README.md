@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map, the phone screens and typed messages.
+> Work in progress. So far: the road network, the repair engine, the live server, the dispatch desk, the map, the phone screens, typed messages and the evidence page.
 
 ## Roads
 
@@ -50,21 +50,38 @@ even if the repair was ignored.
 cargo run --release -p detour-engine --example measure
 ```
 
-| After a van breaks down | Time for all repairs, four-core laptop |
-|---|---|
-| 46 jobs, 8 engineers | 0.02 s |
-| 200 jobs, 32 engineers | 0.2 s |
-| 500 jobs, 80 engineers | 0.8 s |
+| After a van breaks down, 15 times each | Typical time for all repairs, four-core laptop | Slowest |
+|---|---|---|
+| 46 jobs, 8 engineers | 0.01 s | 0.02 s |
+| 200 jobs, 32 engineers | 0.15 s | 0.26 s |
+| 500 jobs, 80 engineers | 0.81 s | 1.2 s |
 
 The target was under 1 s at 200 jobs. Over 40 sample breakdowns, the rebuilding
 rounds saved 9% of extra driving compared with moving and swapping alone, for 163
 customer calls instead of 162.
 
+A repair is gentler than planning again. Over 100 breakdowns at 46 jobs, against the
+same search starting from scratch for the least driving, with five times the effort.
+A call means a visit that moves by more than 15 minutes or goes to another engineer:
+
+| | Customer calls, typical | Calls, most | Driving added, average |
+|---|---|---|---|
+| Detour, fewest calls | 4 | 9 | 23 min |
+| Detour, least driving | 14 | 27 | 5 min less |
+| Planned again from scratch | 20 | 36 | 7 min less |
+
+No plan left a job undone, and each had 2 late visits in all.
+
+```bash
+cargo run --release -p detour-engine --example evidence
+```
+
 ## Live days
 
 Each day is a room: one task owns it, takes changes one at a time, saves each
 accepted one and sends the whole day to every screen watching. A screen that
-drops out reconnects and is up to date from the first message.
+drops out reconnects and is up to date from the first message. The server speaks
+every 10 s, so one that hears nothing for 25 s knows its connection is dead.
 
 - A day is its starting point plus its events, so it is rebuilt exactly after a
   restart. Events are only ever added.
@@ -149,8 +166,15 @@ To repeat it, in seven minutes or more to stay inside a free plan:
 
 ```bash
 set -a; . ./.env; set +a
-cargo run -p detour-server --example read -- groq
+cargo run -p detour-server --example read -- groq 2026-12-30
 ```
+
+## Evidence page
+
+`/evidence` shows how fast repairs are, how few customers they disturb, how the search
+compares and how well messages are read, each with what it does not prove. It holds
+only numbers worked out from the results files in `crates`: `npm run evidence` in
+`web` rebuilds them, and a test fails if they are out of date.
 
 ## Benchmarks
 
@@ -214,9 +238,13 @@ DATABASE_URL=postgres://detour:detour@localhost:5433/detour cargo run -p detour-
 cargo test --workspace
 ```
 
-The server tests need that database. With the whole stack running,
-`DETOUR_API=http://localhost:8200 npm test` in `web` also drives two real screens
-against it.
+The server tests need that database. With the whole stack running, this also drives
+two real screens against it, and checks every page in Chrome for accessibility, in
+light and dark, from 320 pixels wide:
+
+```bash
+DETOUR_API=http://localhost:8200 DETOUR_WEB=http://localhost:3200 npm test
+```
 
 ```bash
 cd web

@@ -75,6 +75,11 @@ struct Address {
     position: Position,
 }
 
+/// Five decimals of a degree is about a metre. More would only be sent, not seen.
+fn metre(degrees: f64) -> f64 {
+    (degrees * 1e5).round() / 1e5
+}
+
 impl Sample {
     /// The lines to draw for drives between pairs of sites, each point as
     /// longitude then latitude. `None` if a site does not exist.
@@ -86,7 +91,7 @@ impl Sample {
             .map(|&(from, to)| {
                 let (from, to) = (self.junctions.get(from)?, self.junctions.get(to)?);
                 let shape = router.route(*from, *to).shape;
-                Some(shape.iter().map(|p| [p.lon, p.lat]).collect())
+                Some(shape.iter().map(|p| [metre(p.lon), metre(p.lat)]).collect())
             })
             .collect()
     }

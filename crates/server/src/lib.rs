@@ -10,6 +10,7 @@ pub mod sample;
 pub mod state;
 pub mod store;
 
+use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::{
@@ -23,6 +24,7 @@ use axum::{
 use models::Models;
 use rooms::Rooms;
 use sqlx::PgPool;
+use tower_http::compression::CompressionLayer;
 
 #[derive(Debug, Clone)]
 struct Shared {
@@ -61,7 +63,9 @@ pub fn routes(pool: PgPool, rooms: Rooms, models: Models, web_origins: Vec<Strin
     let web = middleware::from_fn_with_state(web_origins, allow_web);
     let create = post(live::create).layer(web.clone());
     let read = post(live::read).layer(web.clone());
-    let legs = get(live::legs).layer(web);
+    // A morning of road shapes is 150 kB of numbers, and a third of that squeezed.
+    let legs = get(live::legs).layer::<_, Infallible>(CompressionLayer::new());
+    let legs = legs.layer(web);
     Router::new()
         .route("/health", get(health::health))
         .route("/days", create)
@@ -85,7 +89,7 @@ async fn allow_web(State(allowed): State<Arc<[String]>>, request: Request, next:
     {
         let headers = response.headers_mut();
         headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-        headers.insert(header::VARY, HeaderValue::from_static("origin"));
+        headers.append(header::VARY, HeaderValue::from_static("origin"));
     }
     response
 }

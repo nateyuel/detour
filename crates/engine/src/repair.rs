@@ -146,8 +146,16 @@ impl Problem for Dispatch<'_> {
 }
 
 impl Day {
-    /// Solve for one weighting of calls against driving.
-    fn repair_with(&self, call_weight: i64, balance: i64, search: Search, yardstick: Time) -> Plan {
+    /// Solve for one weighting of calls against driving, from the plan as it is or,
+    /// if `fresh`, with every visit not yet begun back in the pile.
+    fn repair_with(
+        &self,
+        call_weight: i64,
+        balance: i64,
+        search: Search,
+        yardstick: Time,
+        fresh: bool,
+    ) -> Plan {
         let starts: Vec<Start> = (0..self.team.len()).map(|e| self.start(e)).collect();
         let can: Vec<usize> = (0..self.team.len())
             .filter(|&e| starts[e].time.is_some())
@@ -155,7 +163,7 @@ impl Day {
         // A van that cannot work gives up everything it has not begun.
         let tails: Vec<Vec<JobId>> = (0..self.team.len())
             .map(|e| {
-                if starts[e].time.is_some() {
+                if starts[e].time.is_some() && !fresh {
                     self.tail(e)
                 } else {
                     Vec::new()
@@ -279,7 +287,15 @@ impl Day {
     /// The plan for a day that has none yet.
     #[must_use]
     pub fn plan(&self, search: Search) -> Plan {
-        self.repair_with(0, BALANCE, search, self.yardstick())
+        self.repair_with(0, BALANCE, search, self.yardstick(), false)
+    }
+
+    /// The rest of the day planned again from scratch for the least driving, with no
+    /// regard for what customers were told. Detour never offers this: it is what
+    /// repairs are measured against.
+    #[must_use]
+    pub fn replan(&self, search: Search) -> Plan {
+        self.repair_with(0, 0, search, self.yardstick(), true)
     }
 
     /// Ways to repair the day. None of them is beaten by another on jobs missed,
@@ -296,7 +312,9 @@ impl Day {
         // answer is the same as one after another.
         let plans = std::thread::scope(|scope| {
             CALL_WEIGHTS
-                .map(|weight| scope.spawn(move || self.repair_with(weight, 0, search, yardstick)))
+                .map(|weight| {
+                    scope.spawn(move || self.repair_with(weight, 0, search, yardstick, false))
+                })
                 .map(|solving| solving.join().expect("a repair does not panic"))
         });
         let mut kept: Vec<Plan> = Vec::new();

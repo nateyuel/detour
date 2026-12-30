@@ -77,6 +77,9 @@ export type Refused = { type: "refused"; reason: string };
 /** There is no such day: it was never made, or its time is up. */
 export type Gone = { type: "gone" };
 
+/** Nothing has happened, and the connection still works. */
+export type Here = { type: "here" };
+
 export type Command =
   | { type: "van_off"; engineer: number; until: number | null }
   | { type: "running_late"; engineer: number; minutes: number }
