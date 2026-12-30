@@ -8,9 +8,14 @@ pub mod sample;
 pub mod state;
 pub mod store;
 
+use std::sync::Arc;
+
 use axum::{
     Router,
-    extract::FromRef,
+    extract::{FromRef, Request, State},
+    http::{HeaderValue, header},
+    middleware::{self, Next},
+    response::Response,
     routing::{get, post},
 };
 use rooms::Rooms;
@@ -36,14 +41,32 @@ impl FromRef<Shared> for Rooms {
 
 /// All the routes, with the database they use.
 pub fn app(pool: PgPool) -> Router {
-    routes(pool.clone(), Rooms::new(pool))
+    let web = config::origins(config::LOCAL_WEB);
+    routes(pool.clone(), Rooms::new(pool), web)
 }
 
 /// The same, with rooms the caller also holds.
-pub fn routes(pool: PgPool, rooms: Rooms) -> Router {
+pub fn routes(pool: PgPool, rooms: Rooms, web_origins: Vec<String>) -> Router {
+    let web_origins: Arc<[String]> = web_origins.into();
+    let create = post(live::create).layer(middleware::from_fn_with_state(web_origins, allow_web));
     Router::new()
         .route("/health", get(health::health))
-        .route("/days", post(live::create))
+        .route("/days", create)
         .route("/days/{id}/live", get(live::live))
         .with_state(Shared { pool, rooms })
+}
+
+/// Let the web app read the answer when it is served from another address. Making
+/// a day is a plain request, so the browser asks nothing beforehand.
+async fn allow_web(State(allowed): State<Arc<[String]>>, request: Request, next: Next) -> Response {
+    let origin: Option<HeaderValue> = request.headers().get(header::ORIGIN).cloned();
+    let mut response = next.run(request).await;
+    if let Some(origin) = origin
+        && allowed.iter().any(|a| origin == a.as_str())
+    {
+        let headers = response.headers_mut();
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        headers.insert(header::VARY, HeaderValue::from_static("origin"));
+    }
+    response
 }

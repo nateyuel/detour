@@ -60,8 +60,17 @@ pub async fn live(
         Ok(Some(seat)) => upgrade
             .max_message_size(LONGEST_MESSAGE)
             .on_upgrade(move |socket| sit(socket, seat)),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        // Said over the socket, since a browser cannot read why one was refused.
+        Ok(None) => upgrade.on_upgrade(gone),
         Err(error) => unavailable(&error),
+    }
+}
+
+/// Tell a screen that there is no such day, so that it stops asking.
+async fn gone(mut socket: WebSocket) {
+    let message = Message::text(r#"{"type":"gone"}"#);
+    if socket.send(message).await.is_ok() {
+        let _ = socket.send(Message::Close(None)).await;
     }
 }
 

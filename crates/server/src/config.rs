@@ -8,7 +8,12 @@ use anyhow::{Context, Result};
 pub struct Config {
     pub database_url: String,
     pub bind_addr: SocketAddr,
+    /// Web pages on other addresses that may read what the API answers.
+    pub web_origins: Vec<String>,
 }
+
+/// Where the web app runs during development.
+pub const LOCAL_WEB: &str = "http://localhost:3200,http://127.0.0.1:3200";
 
 impl Config {
     /// Read the settings through `var`, which is `std::env::var` outside tests.
@@ -22,11 +27,20 @@ impl Config {
             .unwrap_or_else(|| "0.0.0.0:8200".into())
             .parse()
             .context("BIND_ADDR is not an address such as 0.0.0.0:8200")?;
+        let web_origins = origins(&var("WEB_ORIGINS").unwrap_or_else(|| LOCAL_WEB.into()));
         Ok(Self {
             database_url,
             bind_addr,
+            web_origins,
         })
     }
+}
+
+/// A comma-separated list of origins.
+#[must_use]
+pub fn origins(list: &str) -> Vec<String> {
+    let each = list.split(',').map(str::trim);
+    each.filter(|o| !o.is_empty()).map(str::to_string).collect()
 }
 
 #[cfg(test)]

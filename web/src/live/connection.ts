@@ -1,6 +1,6 @@
-import type { Command, Day, Refused } from "./protocol";
+import type { Command, Day, Gone, Refused } from "./protocol";
 
-export type Status = "connecting" | "live" | "lost";
+export type Status = "connecting" | "live" | "lost" | "gone";
 
 type Handlers = {
   onDay: (day: Day) => void;
@@ -45,9 +45,16 @@ export function connect(
       handlers.onStatus("live");
     };
     next.onmessage = ({ data }) => {
-      const message = JSON.parse(String(data)) as Day | Refused;
+      const message = JSON.parse(String(data)) as Day | Refused | Gone;
       if (message.type === "state") handlers.onDay(message);
-      else handlers.onRefused(message.reason);
+      else if (message.type === "refused") handlers.onRefused(message.reason);
+      else {
+        // Asking again would get the same answer.
+        closed = true;
+        live = false;
+        handlers.onStatus("gone");
+        next.close();
+      }
     };
     next.onclose = () => {
       live = false;
@@ -76,10 +83,14 @@ export function connect(
   };
 }
 
-/** Make a day of one's own on the server at `api`, and return where to watch it. */
+/** Make a day of one's own on the server at `api`, and return its id. */
 export async function createDay(api: string): Promise<string> {
   const response = await fetch(`${api}/days`, { method: "POST" });
   if (!response.ok) throw new Error(`The day could not be made (${response.status}).`);
   const { id } = (await response.json()) as { id: string };
-  return `${api.replace(/^http/, "ws")}/days/${id}/live`;
+  return id;
 }
+
+/** Where to watch a day. */
+export const liveUrl = (api: string, id: string) =>
+  `${api.replace(/^http/, "ws")}/days/${id}/live`;

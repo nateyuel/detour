@@ -1,0 +1,578 @@
+/*
+ * The dispatch desk. Black blocks are plans, grey ones are finished, dashed
+ * outlines show where a visit was. Yellow and red mean what they do everywhere.
+ */
+:root {
+  --block: light-dark(#121412, #e9ece4);
+  --on-block: light-dark(#ffffff, #141614);
+  --done: light-dark(#c3c8bf, #40463f);
+  --focus: light-dark(#2445e8, #8fa2ff);
+}
+
+@layer components {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.bar, .desk, .notice) button {
+    min-height: 44px;
+    padding: 8px 14px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  :where(.bar, .desk) button:hover:not(:disabled),
+  :where(.bar, .desk) button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  :where(.bar, .desk) button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .notice {
+    padding: 64px 20px;
+    text-align: center;
+  }
+
+  .notice h1,
+  .bar h1 {
+    font-size: 27px;
+    font-weight: 780;
+    font-stretch: 78%;
+    letter-spacing: -0.02em;
+  }
+
+  /* The bar turns high-vis only while a repair is waiting for a decision. */
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    padding: 8px 18px;
+    background: #121412;
+    color: #fff;
+    border-bottom: 1.5px solid var(--ink);
+    transition:
+      background 0.25s,
+      color 0.25s;
+  }
+
+  .bar.open {
+    background: var(--changed);
+    color: #121412;
+  }
+
+  .bar button {
+    background: transparent;
+    border-color: currentColor;
+  }
+
+  .bar button:hover:not(:disabled),
+  .bar button[aria-pressed="true"] {
+    background: #fff;
+    color: #121412;
+    border-color: #fff;
+  }
+
+  .bar.open .apply,
+  .bar.open button:hover:not(:disabled),
+  .bar.open button[aria-pressed="true"] {
+    background: #121412;
+    color: #fff;
+    border-color: #121412;
+  }
+
+  .state {
+    flex: 1 1 240px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .time {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .time b {
+    font-size: 30px;
+    font-stretch: 78%;
+    line-height: 1;
+  }
+
+  .desk {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(330px, 1fr);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .left {
+    min-width: 0;
+    padding: 14px 18px 18px;
+    border-right: 1.5px solid var(--ink);
+  }
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+
+  .warning {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--ink);
+    font-weight: 600;
+  }
+
+  .scroll {
+    overflow-x: auto;
+    scroll-padding-left: 120px;
+  }
+
+  .sheet {
+    position: relative;
+    min-width: 780px;
+    padding-left: 112px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .grid {
+    position: relative;
+  }
+
+  .hr {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding: 4px 0 0 5px;
+    border-left: 1px solid var(--rule);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .lane {
+    position: absolute;
+    left: -112px;
+    right: 0;
+    height: 58px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .lane.sel {
+    background: var(--panel);
+  }
+
+  .lane.off {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 7px,
+      color-mix(in srgb, var(--problem) 22%, transparent) 7px 9px
+    );
+  }
+
+  /* Names stay in view when a narrow board is scrolled sideways. */
+  .desk .lane > button {
+    position: sticky;
+    left: 0;
+    z-index: 8;
+    display: block;
+    width: 111px;
+    height: 57px;
+    padding: 6px 10px;
+    border: 0;
+    text-align: left;
+    line-height: 1.15;
+  }
+
+  .desk .lane > button:hover,
+  .desk .lane > button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .lane small {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .lane.off small {
+    font-weight: 700;
+  }
+
+  .go {
+    position: absolute;
+    z-index: 1;
+    height: 3px;
+    background: var(--muted);
+  }
+
+  .desk .job {
+    position: absolute;
+    z-index: 3;
+    height: 38px;
+    min-height: 0;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 0;
+    background: var(--block);
+    color: var(--on-block);
+    font-size: 13px;
+    font-stretch: 75%;
+    line-height: 1.1;
+    text-align: left;
+    white-space: nowrap;
+    /* Movement only when a visit really moves. */
+    transition:
+      left 0.6s cubic-bezier(0.3, 0.9, 0.3, 1),
+      top 0.6s cubic-bezier(0.3, 0.9, 0.3, 1),
+      background 0.2s;
+  }
+
+  .desk .job.done {
+    background: var(--done);
+    color: var(--ink);
+  }
+
+  .desk .job.changed {
+    background: var(--changed);
+    color: #121412;
+    box-shadow: inset 0 0 0 2px #121412;
+  }
+
+  .desk .job.late {
+    background: var(--problem);
+    color: var(--paper);
+  }
+
+  .desk .job:hover,
+  .desk .job.on {
+    z-index: 6;
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  .desk .job:focus-visible {
+    z-index: 7;
+    outline: 3px solid var(--focus);
+  }
+
+  .was {
+    position: absolute;
+    z-index: 2;
+    height: 38px;
+    border: 1.5px dashed var(--muted);
+  }
+
+  .links {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .links path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 4;
+  }
+
+  .links path.on {
+    stroke-width: 3px;
+    stroke-dasharray: none;
+  }
+
+  .now {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 5;
+    border-left: 2.5px solid var(--problem);
+    pointer-events: none;
+    transition: left 0.6s linear;
+  }
+
+  .now b {
+    position: absolute;
+    top: 3px;
+    left: 0;
+    padding: 1px 5px;
+    background: var(--problem);
+    color: var(--paper);
+    font-size: 13px;
+  }
+
+  .ways {
+    margin-top: 16px;
+  }
+
+  .ways h2,
+  .slip h2 {
+    font-size: 19px;
+    font-weight: 720;
+    line-height: 1.15;
+  }
+
+  .ways ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .desk .ways button {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    padding: 12px 14px;
+    text-align: left;
+    font-weight: 500;
+  }
+
+  .pips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 16px;
+  }
+
+  .pips i {
+    width: 14px;
+    height: 14px;
+    background: var(--changed);
+    border: 1.5px solid #121412;
+  }
+
+  .pips i.x {
+    background: var(--problem);
+  }
+
+  .ways b {
+    font-size: 20px;
+    font-weight: 740;
+    font-stretch: 84%;
+    line-height: 1.05;
+  }
+
+  .right {
+    min-width: 0;
+  }
+
+  .slip {
+    padding: 16px 18px 24px;
+  }
+
+  .slip ol {
+    margin-top: 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .slip li {
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .slip li.on {
+    margin-inline: -18px;
+    padding-inline: 18px;
+    background: var(--panel);
+  }
+
+  .desk .slip .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .move {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 2px 0 4px;
+    font-weight: 600;
+  }
+
+  .move s {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .mark {
+    padding: 1px 7px;
+    background: var(--changed);
+    color: #121412;
+  }
+
+  .mark.bad {
+    background: var(--problem);
+    color: var(--paper);
+  }
+
+  .why {
+    color: var(--muted);
+  }
+
+  .slip .facts + .why {
+    margin-top: 12px;
+  }
+
+  .more {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .sms {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--panel);
+  }
+
+  .slip li.on .sms {
+    background: var(--paper);
+  }
+
+  .miss {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: var(--problem);
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 14px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .facts div {
+    padding: 10px 12px;
+  }
+
+  .facts div + div {
+    border-left: 1.5px solid var(--ink);
+  }
+
+  .facts b {
+    display: block;
+    font-size: 32px;
+    font-weight: 750;
+    font-stretch: 78%;
+    line-height: 1;
+  }
+
+  .facts span {
+    display: block;
+    margin-top: 3px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  footer {
+    padding: 12px 18px;
+    border-top: 1.5px solid var(--ink);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (min-width: 981px) {
+    .desk {
+      flex: none;
+      grid-template-rows: minmax(0, 1fr);
+      height: calc(100vh - 105px);
+      min-height: 700px;
+    }
+
+    .left,
+    .right {
+      overflow-y: auto;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .left {
+      border-right: 0;
+      border-bottom: 1.5px solid var(--ink);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .left {
+      padding: 12px;
+    }
+
+    .bar {
+      gap: 8px 10px;
+      padding-inline: 12px;
+    }
+
+    .state {
+      order: 5;
+      flex-basis: 100%;
+    }
+
+    .acts {
+      order: 6;
+    }
+
+    .time {
+      margin-left: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    .desk .job {
+      transition: none;
+    }
+  }
+}

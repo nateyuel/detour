@@ -3,6 +3,7 @@
 
 use std::{sync::Arc, time::Duration};
 
+use axum::{body::Body, http::Request};
 use detour_server::{app, rooms::Rooms, state::Command, store};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -45,6 +46,7 @@ async fn create(address: &str) -> String {
     let mut reply = String::new();
     stream.read_to_string(&mut reply).await.expect("an answer");
     assert!(reply.starts_with("HTTP/1.1 201"), "{reply}");
+    assert!(!reply.contains("access-control-allow-origin"), "{reply}");
     let body = reply.split("\r\n\r\n").nth(1).expect("a body");
     let body: Value = serde_json::from_str(body).expect("json");
     body["id"].as_str().expect("an id").to_string()
@@ -224,7 +226,12 @@ async fn each_day_is_its_own_and_an_unknown_one_is_not_found() {
 
     assert_eq!(Screen::open(&address, &second).await.day, other.day);
     let unknown = format!("ws://{address}/days/00000000-0000-4000-8000-000000000000/live");
-    assert!(connect_async(unknown).await.is_err());
+    let (mut socket, _) = connect_async(unknown).await.expect("a socket");
+    let said = socket.next().await.expect("open").expect("readable");
+    assert_eq!(
+        said.into_text().expect("text").as_str(),
+        r#"{"type":"gone"}"#
+    );
     let nonsense = screen.ask(&json!({"type": "drop_tables"})).await;
     assert_eq!(
         nonsense.as_deref(),
@@ -267,4 +274,23 @@ async fn an_old_event_that_no_longer_applies_does_not_stop_the_day() {
     let seat = rooms.join(id).await.expect("a room").expect("a day");
 
     assert_eq!(seat.send(Command::UrgentCall).await, Ok(()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_web_app_may_read_a_new_day_from_another_address() {
+    use tower::ServiceExt;
+    let router = app(database());
+    let ask = |origin: &str| {
+        let request = Request::post("/days").header("origin", origin);
+        router
+            .clone()
+            .oneshot(request.body(Body::empty()).expect("a request"))
+    };
+
+    let ours = ask("http://localhost:3200").await.expect("an answer");
+    let other = ask("https://example.com").await.expect("an answer");
+
+    let allowed = "access-control-allow-origin";
+    assert_eq!(ours.headers()[allowed], "http://localhost:3200");
+    assert!(!other.headers().contains_key(allowed));
 }

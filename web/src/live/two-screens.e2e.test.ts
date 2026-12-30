@@ -5,7 +5,7 @@
 
 import { expect, it } from "vitest";
 
-import { connect, createDay } from "./connection";
+import { connect, createDay, liveUrl } from "./connection";
 import type { Command, Day } from "./protocol";
 
 const API = process.env.DETOUR_API;
@@ -29,7 +29,7 @@ function screen(url: string) {
 }
 
 it.skipIf(!API)("two screens see the same day through a repair and a reconnect", async () => {
-  const url = await createDay(API!);
+  const url = liveUrl(API!, await createDay(API!));
   const desk = screen(url);
   let phone = screen(url);
   await until(() => !!desk.seen.day && !!phone.seen.day, "both screens");

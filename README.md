@@ -2,7 +2,7 @@
 
 Repairs a day of field visits when a van breaks down or a job runs late, and shows which customers need to hear about it.
 
-> Work in progress. So far: the road network, the repair engine and the live server. The dispatch desk is not built yet.
+> Work in progress. So far: the road network, the repair engine, the live server and the dispatch desk. The map and the phone screens are not built yet.
 
 ## Roads
 
@@ -79,8 +79,22 @@ drops out reconnects and is up to date from the first message.
 | `POST /days` | Makes a day and returns its id |
 | `GET /days/{id}/live` | A `WebSocket`: the day after every change, and commands back |
 
+A web page on another address must be listed in `WEB_ORIGINS` to create a day.
+
 A test runs two screens through 200 random actions and dropped connections,
 compares them after every one, then restarts the server and compares again.
+
+## Dispatch desk
+
+The day as a timeline, one row for each engineer. Report what happened, compare
+the repairs, read why each customer has a new time, then apply or discard.
+
+- Yellow means a repair changed it, and nothing else. Red means late, off the
+  road or impossible.
+- Every sentence on screen is filled from what the engine computed. Customer
+  messages are shown, never sent.
+- The board is one tab stop: arrow keys move between visits, Escape closes one.
+- The address holds the day, so sending the link puts a second person on it.
 
 ## Benchmarks
 

@@ -27,7 +27,7 @@ async fn main() -> Result<()> {
     tokio::spawn(tidy(rooms.clone()));
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(address = %config.bind_addr, "listening");
-    axum::serve(listener, routes(pool, rooms))
+    axum::serve(listener, routes(pool, rooms, config.web_origins))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())

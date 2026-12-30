@@ -77,4 +77,15 @@ describe("a screen's connection", () => {
 
     expect(sockets).toHaveLength(1);
   });
+
+  it("gives up on a day that is gone", () => {
+    const { sockets, handlers, last } = setup();
+    last().onopen?.();
+
+    last().onmessage?.({ data: JSON.stringify({ type: "gone" }) });
+    vi.advanceTimersByTime(60_000);
+
+    expect(handlers.onStatus).toHaveBeenLastCalledWith("gone");
+    expect(sockets).toHaveLength(1);
+  });
 });
